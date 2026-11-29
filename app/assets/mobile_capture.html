@@ -1,0 +1,86 @@
+<section class="fc-camera" aria-label="휴대폰 사진 등록">
+  <header class="fc-camera-heading">
+    <span class="fc-camera-brand">FITCHECK / CAPTURE</span>
+    <span data-role="expiry" class="fc-camera-expiry"></span>
+    <h1>내 사진 등록</h1>
+    <p>직접 촬영하거나 휴대폰에 저장된 전신 사진을 선택해 주세요.</p>
+  </header>
+  <p data-role="status" class="fc-camera-status" role="status" aria-live="polite">촬영 연결을 확인하고 있어요.</p>
+  <div data-role="recovery" class="fc-camera-recovery" hidden>
+    <p data-role="recovery-message"></p>
+    <button type="button" data-action="check-connection">연결 상태 다시 확인</button>
+  </div>
+  <div class="fc-camera-file">
+    <button type="button" data-action="choose-file" disabled>사진 파일 선택</button>
+    <input type="file" data-role="file-input" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label="휴대폰 사진 파일" hidden disabled />
+    <p class="fc-camera-help">JPG · PNG · WebP, 최대 20MB<br>머리부터 발끝까지 보이는 세로 사진을 선택해 주세요.</p>
+  </div>
+  <div data-role="camera-selector" class="fc-camera-selector" role="group" aria-label="카메라 선택">
+    <button type="button" data-action="camera" data-facing="user" aria-pressed="false" disabled>전면 카메라</button>
+    <button type="button" data-action="camera" data-facing="environment" aria-pressed="true" disabled>후면 카메라</button>
+  </div>
+  <div class="fc-camera-stage" data-role="stage">
+    <video data-role="video" autoplay playsinline muted aria-label="카메라 화면"></video>
+    <div class="fc-camera-guide" data-role="guide" aria-hidden="true">
+      <span class="fc-camera-format">3:4 세로 촬영</span>
+      <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet">
+        <path class="fc-guide-corners" d="M16 46 V26 Q16 16 26 16 H46
+          M254 16 H274 Q284 16 284 26 V46
+          M16 354 V374 Q16 384 26 384 H46
+          M254 384 H274 Q284 384 284 374 V354"/>
+        <g class="fc-guide-person">
+          <path d="M150 32 C137 32 131 41 131 54 C131 69 139 81 150 81
+            C161 81 169 69 169 54 C169 41 163 32 150 32 Z"/>
+          <path d="M139 80 L139 88 C132 91 121 93 113 97
+            C106 100 103 106 101 117 L87 211
+            C85 220 86 230 92 232 C98 234 101 228 102 220
+            L116 146 L121 179 C122 191 118 203 118 213
+            L122 274 L125 346 L118 357 C116 361 118 367 123 368
+            L139 368 C143 368 145 365 145 360 L143 344
+            L146 280 L150 232 L154 280 L157 344 L155 360
+            C155 365 157 368 161 368 L177 368
+            C182 367 184 361 182 357 L175 346 L178 274 L182 213
+            C182 203 178 191 179 179 L184 146 L198 220
+            C199 228 202 234 208 232 C214 230 215 220 213 211
+            L199 117 C197 106 194 100 187 97
+            C179 93 168 91 161 88 L161 80"/>
+        </g>
+        <g class="fc-guide-levels">
+          <path d="M112 32 H128 M172 32 H204 M108 368 H116 M184 368 H204"/>
+          <text x="212" y="35">머리</text>
+          <text x="212" y="371">발끝</text>
+        </g>
+      </svg>
+    </div>
+    <img data-role="preview" alt="등록할 사진 미리보기" hidden />
+    <div data-role="countdown" class="fc-camera-countdown" role="status" aria-live="assertive" hidden></div>
+    <span data-role="placeholder" class="fc-camera-placeholder">카메라를 켜고<br>사진 위치를 맞춰 주세요</span>
+  </div>
+  <p class="fc-camera-pose-tip">정면 보기 <span>·</span> 팔은 편하게 <span>·</span> 발끝까지</p>
+  <div data-role="live-controls" class="fc-camera-controls">
+    <button type="button" data-action="start" class="fc-camera-primary" disabled>카메라 켜기</button>
+    <div class="fc-camera-options">
+      <label>타이머
+        <select data-role="delay" aria-label="촬영 타이머">
+          <option value="0">바로 촬영</option><option value="5">5초</option><option value="10">10초</option>
+        </select>
+      </label>
+    </div>
+    <button type="button" data-action="capture" class="fc-camera-primary" disabled>사진 촬영</button>
+    <button type="button" data-action="cancel-timer" hidden>타이머 취소</button>
+  </div>
+  <div data-role="preview-controls" class="fc-camera-controls" hidden>
+    <button type="button" data-action="use" class="fc-camera-primary">이 사진 사용하기</button>
+    <a data-role="download" download="fitcheck-photo.jpg">사진 저장</a>
+    <p class="fc-camera-help">사용하기를 누르면 사진을 전송하고 촬영 기준에 맞는지 검사해요.</p>
+  </div>
+  <div data-role="retake-controls" class="fc-camera-controls" hidden>
+    <button type="button" data-action="retake">다시 찍기</button>
+  </div>
+  <div data-role="review" class="fc-camera-review" hidden>
+    <h2>사진 검사 결과</h2>
+    <p data-role="review-message"></p>
+    <img data-role="review-guide" alt="사진의 자세와 전신 표시 검사 결과" hidden />
+  </div>
+  <p class="fc-camera-help">직접 촬영할 때는 화면에 보이는 세로 영역이 저장돼요.<br>선택한 파일은 사진 전체를 사용해요. 윤곽은 촬영 위치 안내용이에요.</p>
+</section>

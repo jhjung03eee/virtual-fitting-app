@@ -49,8 +49,8 @@ from body_profile import BodyProfile
 from chart_ocr import prepare_readers, read_chart_image as read_chart_with_ocr
 from chart_upload import ChartReadError, chart_from_text, chart_to_json, read_chart_image as read_chart_with_api, save_chart
 from garment_check import check_garment
-from photo_check import check_photo, run_pose
-from photo_guide import draw_guide
+from mobile_capture import MobileCaptureUI
+from photo_check import check_photo, inspect_photo
 from restore_original import restore_original
 from size_fit import FIT_BANDS, SizeChart, ko, recommend
 from size_preview import PreviewError, make_previews
@@ -435,18 +435,19 @@ def photo_status(person):
     if person is None:
         return PHOTO_HINT, None, sec('01')
     start = time.perf_counter()
-    # 포즈를 한 번만 돌려 검사와 그림에 같이 쓴다. 따로 돌리면 느리고 둘이 어긋날 수 있다
-    try:
-        landmarks, seg_mask = run_pose(person)
-    except Exception:  # mediapipe 미설치 등 — check_photo 가 스스로 경고를 남긴다
-        landmarks = seg_mask = None
-    check = check_photo(person, landmarks, seg_mask)
-    guide = draw_guide(person, landmarks, check) if landmarks else None
+    inspection = inspect_photo(person)
+    check, guide = inspection.check, inspection.guide
     took = time.perf_counter() - start
     header = sec('01', took)
     if check.ok and not check.warnings:
         return _note('ok', [check.message()], took), guide, header
     return _note('err' if check.errors else 'warn', check.message().splitlines(), took), guide, header
+
+
+def captured_review_status(review):
+    """휴대폰에서 이미 검사한 결과를 PC 표시 형식으로 바꾼다. 모델은 다시 실행하지 않는다."""
+    level = 'err' if review['errors'] else 'warn' if review['warnings'] else 'ok'
+    return _note(level, review['message'].splitlines()), sec('01')
 
 
 def garment_status(garment, garment_photo_label):
@@ -618,7 +619,8 @@ SIZE_PLACEHOLDER = ('<div class="fc-size"><p class="fc-eyebrow">Size</p>'
 
 
 with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE)) as demo:
-    gr.HTML(HEADER_HTML, padding=False)
+    mobile_capture_ui = MobileCaptureUI(demo)
+    main_header = gr.HTML(HEADER_HTML, padding=False)
 
     with gr.Tabs(selected='photo', elem_classes='fc-stepper') as steps:
         # ① 사진 -----------------------------------------------------------------------------------
@@ -629,11 +631,13 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                 gr.Image(value=PHOTO_UPLOAD_GUIDE, show_label=False, interactive=False,
                          container=False, height=680)
             with gr.Row(equal_height=False):
-                person_in = gr.Image(label='인물 사진', type='pil', height=380)
+                person_in = gr.Image(label='인물 사진', type='pil', height=380, elem_id='fc-person-photo')
                 # 초록 = 통과, 빨강 = 다시 찍기. 노란 막대 = 필요한 코~발목 길이, 그 옆 막대 = 사진 속 길이 (app/photo_guide.py)
                 photo_guide_out = gr.Image(label='사진 검사 결과 (초록 통과, 빨강 다시 찍기)',
-                                           type='pil', height=380, interactive=False)
-            photo_status_out = gr.HTML(PHOTO_HINT, padding=False)
+                                           type='pil', height=380, interactive=False, elem_id='fc-photo-guide')
+            photo_status_out = gr.HTML(PHOTO_HINT, padding=False, elem_id='fc-photo-status')
+            mobile_capture_ui.pc_controls(person_in, photo_guide_out, photo_status_out, sec1_out,
+                                          inspect_person=photo_status, render_review=captured_review_status)
 
             sec2_out = gr.HTML(sec('02'), padding=False)
             with gr.Row(equal_height=False):
@@ -712,14 +716,14 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                                      object_fit='contain', interactive=False)
             compare_out = gr.HTML('', padding=False)
 
+    mobile_capture_ui.bind(main_header, steps)
+
     # 옷 종류를 바꾸면 그에 맞는 치수표만 남긴다
     cloth_in.change(fn=charts_for_cloth, inputs=[cloth_in], outputs=[chart_in])
     # 기다리는 동안 출력 칸마다 Gradio 진행률(몇 초·몇 %)이 겹쳐 떠서 모두 끈다
     quiet = dict(show_progress='hidden')
 
-    # 사진을 올리는 순간 검사한다 (합성 한 장에 2분이라 미리 걸러야 한다)
-    person_in.change(fn=photo_status, inputs=[person_in],
-                     outputs=[photo_status_out, photo_guide_out, sec1_out], **quiet)
+    # 인물 사진의 직접 입력/삭제와 휴대폰 수신은 pc_controls에서 함께 처리한다.
     # 옷 사진도 올리는 순간 검사한다. 사진 종류(상품/착용)에 따라 기준이 달라 둘 다 연결한다
     garment_in.change(fn=garment_status, inputs=[garment_in, garment_photo_in],
                       outputs=[garment_status_out, sec2_out], **quiet)
@@ -757,6 +761,11 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
 
 
 if __name__ == '__main__':
+    from app_server import run_server
+
+    share_mode = os.environ.get('FITCHECK_SHARE_MODE', 'gradio')
+    if share_mode not in ('gradio', 'ngrok'):
+        sys.exit('FITCHECK_SHARE_MODE는 gradio 또는 ngrok을 선택하세요.')
     print('모델 로딩 중... (최초 1회)', flush=True)
     load_models()
     # 첫 사용자가 컴파일 시간(약 90초)을 떠안지 않게 미리 한 장 돌려 둔다
@@ -767,24 +776,4 @@ if __name__ == '__main__':
     if ocr_problem:
         print('치수표 사진 읽기를 쓸 수 없습니다:', ocr_problem, flush=True)
     print('로딩 완료. Gradio 실행합니다.', flush=True)
-    # show_api=False: API 스키마 생성 경로(gradio_client)가 pydantic 버전에 따라 터지는 걸 회피.
-    #   단 gradio 6에서 이 인자가 없어져 TypeError가 난다(Colab 2026-09-16) → 빼고 다시 띄운다.
-    # prevent_thread_lock=True로 먼저 URL을 받아 직접 flush 출력한다.
-    # (gradio 자체 print는 flush를 안 해서 파이프로 실행하면 링크가 안 보인다)
-    options = dict(share=True, show_error=True, prevent_thread_lock=True, **(STYLE if GRADIO6 else {}))
-    try:
-        _, local_url, share_url = demo.queue().launch(show_api=False, **options)
-    except TypeError:
-        _, local_url, share_url = demo.queue().launch(**options)
-    print('=' * 60, flush=True)
-    print('로컬 주소 :', local_url, flush=True)
-    print('공개 링크 :', share_url or '(생성 실패 — 아래 안내 참고)', flush=True)
-    print('=' * 60, flush=True)
-    if not share_url:
-        print(
-            'share 링크를 못 만들었습니다. Colab이라면 아래 셀로 접속하세요:\n'
-            '    from google.colab.output import eval_js\n'
-            '    print(eval_js("google.colab.kernel.proxyPort(7860)"))',
-            flush=True,
-        )
-    demo.block_thread()
+    run_server(demo, STYLE if GRADIO6 else {}, mode=share_mode)

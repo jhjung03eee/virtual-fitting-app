@@ -164,7 +164,7 @@ class TestGradioWiring(unittest.TestCase):
     def test_photo_check_is_wired(self):
         """사진 검사(app/photo_check.py)가 앱에 실제로 붙어 있는지.
 
-        ① 사진을 올리면 검사 결과를 보여주고(change 핸들러), ② 합성 전에도 막는다.
+        ① 직접 입력은 검사하고 휴대폰은 캐시한 결과를 표시한다. ② 합성 전에도 막는다.
         위젯만 만들고 연결을 잊으면 검사가 아무 일도 안 한다.
         """
         source = ast.unparse(self.tree)
@@ -173,12 +173,17 @@ class TestGradioWiring(unittest.TestCase):
 
         status = find_function(self.tree, 'photo_status')
         self.assertIsNotNone(status, 'photo_status() 가 없다 (업로드 시 검사 표시)')
-        self.assertIn('check_photo(', ast.unparse(status))
+        self.assertIn('inspect_photo(', ast.unparse(status),
+                      'photo_status() 가 PC/모바일 공통 사진 검사를 사용하지 않는다')
 
-        handlers = [keyword(call, 'fn') for call in find_click_calls(self.tree)]
-        names = [h.id for h in handlers if isinstance(h, ast.Name)]
-        self.assertIn('photo_status', names,
-                      '인물 사진 업로드에 photo_status 가 연결돼 있지 않다')
+        bindings = [node for node in ast.walk(self.tree)
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == 'pc_controls']
+        self.assertEqual(len(bindings), 1)
+        self.assertEqual(ast.unparse(keyword(bindings[0], 'inspect_person')), 'photo_status')
+        self.assertEqual(ast.unparse(keyword(bindings[0], 'render_review')), 'captured_review_status')
+        self.assertEqual([ast.unparse(arg) for arg in bindings[0].args],
+                         ['person_in', 'photo_guide_out', 'photo_status_out', 'sec1_out'])
 
         run = find_function(self.tree, 'run')
         self.assertIn('check_photo(', ast.unparse(run),

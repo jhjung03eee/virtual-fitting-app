@@ -1,0 +1,48 @@
+.fc-camera { max-width: 480px; margin: 0 auto; padding: 16px 4px 32px; color: var(--fc-ink, #111); font-family: inherit; }
+.fc-camera [hidden] { display: none !important; }
+.fc-camera-heading { margin-bottom: 16px; }
+.fc-camera-brand { font-size: 11px; font-weight: 700; letter-spacing: .18em; }
+.fc-camera-expiry { float: right; font-size: 12px; color: var(--fc-sub, #777); font-variant-numeric: tabular-nums; }
+.fc-camera h1 { font-size: 28px; font-weight: 750; margin: 14px 0 6px; line-height: 1.3; }
+.fc-camera p { font-size: 14px; line-height: 1.6; margin: 8px 0; }
+.fc-camera-status { min-height: 46px; padding: 10px 14px; background: var(--fc-soft, #f5f5f5); border-left: 3px solid var(--fc-ink, #111); }
+.fc-camera-status[data-error="true"] { border-color: #ce3030; }
+.fc-camera-recovery { margin: 10px 0; padding: 12px; border: 1px solid var(--fc-line, #ddd); background: var(--fc-soft, #f5f5f5); }
+.fc-camera-recovery p { margin: 0 0 10px; font-size: 12px; }
+.fc-camera-recovery button { width: 100%; }
+.fc-camera-stage { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; background: #202725; border-radius: 18px; isolation: isolate; }
+.fc-camera-stage > video, .fc-camera-stage > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.fc-camera-stage > img { object-fit: contain; }
+.fc-camera-stage video[data-mirrored="true"] { transform: scaleX(-1); }
+.fc-camera-guide { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0003, transparent 22%, transparent 80%, #0003); }
+.fc-camera-guide svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #0009); }
+.fc-camera-format { position: absolute; top: 5.5%; left: 8%; padding: 4px 8px; border-radius: 20px; background: #14251dc9; color: #d3fae7; font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+.fc-guide-corners { fill: none; stroke: #c2f5de; stroke-width: 2.5; stroke-linecap: round; }
+.fc-guide-person { fill: #ffffff0d; stroke: #ffffffe6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fc-guide-levels path { fill: none; stroke: #c2f5de; stroke-width: 1.2; stroke-linecap: round; }
+.fc-guide-levels text { fill: #d3fae7; font-family: inherit; font-size: 9px; font-weight: 600; }
+.fc-camera .fc-camera-pose-tip { display: flex; justify-content: center; gap: 10px; margin: 10px 0 16px; color: var(--fc-sub, #777); font-size: 12px; }
+.fc-camera-pose-tip span { opacity: .5; }
+.fc-camera-placeholder { position: absolute; top: 43%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 85%; padding: 12px 18px; border: 1px solid #ffffff26; border-radius: 12px; background: #14201ee6; color: white; text-align: center; font-size: 14px; line-height: 1.6; }
+.fc-camera-countdown { position: absolute; inset: 0; display: grid; place-items: center; color: white; background: #0005; font-size: 90px; font-weight: 800; }
+.fc-camera-controls { display: grid; gap: 10px; margin-top: 14px; }
+.fc-camera-file { margin: 14px 0 18px; padding: 14px; border: 1px solid var(--fc-line, #ddd); border-radius: 10px; background: var(--fc-soft, #f5f5f5); }
+.fc-camera-file button { width: 100%; font-weight: 650; }
+.fc-camera-file p { margin-bottom: 0; text-align: center; }
+.fc-camera-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.fc-camera-selector button[aria-pressed="true"] { background: #e4f5ec; color: #153e2c; border-color: #39745b; font-weight: 700; box-shadow: inset 0 0 0 1px #39745b; }
+.fc-camera-options { display: flex; gap: 10px; align-items: stretch; }
+.fc-camera button, .fc-camera select, .fc-camera a.fc-camera-primary { font: inherit; font-size: 15px; min-height: 48px; border: 1px solid var(--fc-line, #ddd); border-radius: 6px; padding: 12px 14px; background: var(--fc-surface, #fff); color: var(--fc-ink, #111); cursor: pointer; }
+.fc-camera-options button, .fc-camera-options label { flex: 1; }
+.fc-camera-options label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.fc-camera-options select { flex: 1; min-width: 0; padding: 8px; }
+.fc-camera .fc-camera-primary { background: var(--fc-ink, #111) !important; color: var(--fc-bg, white) !important; border-color: var(--fc-ink, #111); font-weight: 700; text-align: center; text-decoration: none; }
+.fc-camera button:disabled { opacity: .4; cursor: default; }
+.fc-camera button:focus-visible, .fc-camera select:focus-visible, .fc-camera a:focus-visible { outline: 3px solid #377cff; outline-offset: 3px; }
+.fc-camera-help { font-size: 12px !important; color: var(--fc-sub, #777); }
+.fc-camera-review { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--fc-line, #ddd); }
+.fc-camera-review h2 { font-size: 17px; font-weight: 700; }
+.fc-camera-review p { white-space: pre-line; }
+.fc-camera-review img { display: block; width: 100%; height: auto; margin-top: 12px; }
+.fc-camera a[data-role="download"] { display: block; text-align: center; padding: 10px; text-decoration: underline; }
+@media (max-width: 400px) { .fc-camera-options { flex-direction: column; } }

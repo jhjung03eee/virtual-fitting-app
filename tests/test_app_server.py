@@ -81,6 +81,29 @@ class TestAppServer(unittest.TestCase):
 
 
 class TestNotebookSharing(unittest.TestCase):
+    def test_notebooks_clone_selected_pr_branch_instead_of_master(self):
+        for filename in ('run_app.ipynb', 'run_app_kaggle.ipynb'):
+            document = json.loads((ROOT / 'notebooks' / filename).read_text(encoding='utf-8'))
+            source = ''.join(document['cells'][2]['source'])
+            self.assertIn('APP_REF = "master"', source)
+            source = source.replace('APP_REF = "master"', 'APP_REF = "feature/mobile-capture-sessions"')
+            with patch('os.path.exists', return_value=False), patch('os.makedirs'), \
+                    patch('subprocess.run') as commands, redirect_stdout(io.StringIO()):
+                exec(compile(source, filename, 'exec'), {})
+            args = commands.call_args_list[0].args[0]
+            self.assertEqual(args[args.index('--branch') + 1], 'feature/mobile-capture-sessions')
+            self.assertTrue(commands.call_args_list[0].kwargs['check'])
+
+    def test_existing_notebook_checkout_fetches_selected_ref_without_resetting_local_edits(self):
+        document = json.loads((ROOT / 'notebooks/run_app.ipynb').read_text(encoding='utf-8'))
+        source = ''.join(document['cells'][2]['source'])
+        with patch('os.path.exists', return_value=True), patch('os.makedirs'), \
+                patch('subprocess.run') as commands, redirect_stdout(io.StringIO()):
+            exec(compile(source, '<download cell>', 'exec'), {})
+        self.assertEqual(commands.call_args_list[0].args[0][-4:], ['fetch', '-q', 'origin', 'master'])
+        self.assertEqual(commands.call_args_list[1].args[0][-4:], ['checkout', '-q', '--detach', 'FETCH_HEAD'])
+        self.assertTrue(all(call.kwargs['check'] for call in commands.call_args_list))
+
     def execute(self, filename, mode, interrupted=False):
         document = json.loads((ROOT / 'notebooks' / filename).read_text(encoding='utf-8'))
         source = ''.join(document['cells'][5]['source'])

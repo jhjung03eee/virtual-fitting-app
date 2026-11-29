@@ -1,5 +1,17 @@
 # 진행 현황과 계획
 
+## 2026-11-29 — PR Colab에서 실행할 앱 브랜치 선택
+
+- PR 노트북을 열어도 코드 다운로드 셀이 기본 master를 clone하는 문제를 확인했다.
+  Colab/Kaggle 2번 셀에 APP_REF 선택을 추가했다. 기본 master는 유지하며,
+  PR 확인 시 feature/mobile-capture-sessions를 선택하면 실제 실행 코드도 그 브랜치에서 받는다.
+- 기존 checkout은 선택 ref를 fetch한 뒤 FETCH_HEAD로 전환한다. 강제 reset은 하지 않아
+  로컬 수정이 충돌하면 중단한다. Git 호출은 shell 없이 인자 배열과 check=True를 사용한다.
+- 브랜치 clone/fetch와 기존 수정 보존 경로 자동 검사를 추가했다.
+  전체 335개 단위 검사와 추적 Python 118개 문법 검사를 통과했다.
+
+---
+
 ## 2026-11-29 — PR 준비: 기존 노트북에 선택형 ngrok 공유 연결
 
 - Colab/Kaggle 노트북의 기존 GPU/코드 다운로드/설치/가중치 단계를 유지하고,

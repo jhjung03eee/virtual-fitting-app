@@ -20,3 +20,8 @@ data/fit_eval/garments.csv
 
 # 앱에서 올린 치수표 사진으로 만든 파일
 data/size_charts/uploaded_*.json
+
+# 로컬 공유 연결의 인증서/설정. ngrok 토큰은 사용자 AppData 설정에 보관한다.
+.gradio/
+ngrok.yml
+ngrok.yaml

@@ -273,8 +273,12 @@ def _run_pose(image):
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision
 
+    # Windows의 한글 경로를 MediaPipe 네이티브 코드가 열지 못한다.
+    # Python으로 파일을 읽고 버퍼를 전달하면 프로젝트 위치와 무관하게 동작한다.
+    with open(_pose_task_model_path(), 'rb') as model_file:
+        model_buffer = model_file.read()
     options = vision.PoseLandmarkerOptions(
-        base_options=mp_python.BaseOptions(model_asset_path=_pose_task_model_path()),
+        base_options=mp_python.BaseOptions(model_asset_buffer=model_buffer),
         running_mode=vision.RunningMode.IMAGE,
         output_segmentation_masks=True,
     )

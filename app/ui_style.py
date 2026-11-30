@@ -116,6 +116,17 @@ footer { display: none !important; }
 .fc-help { margin: 0; font-size: 12px; line-height: 1.6; color: var(--fc-sub); }
 .fc-info p { margin: 0; font-size: 12px; color: var(--fc-sub); }
 
+/* 검사 이미지는 제목/도구와 분리한다. Gradio 기본 float 라벨은 좌상단 검사 수치를 덮는다. */
+#fc-photo-guide { display: flex; flex-direction: column; height: auto !important; }
+#fc-photo-guide > [data-testid="block-label"] {
+  position: static; flex: none; width: 100%; max-width: none; box-sizing: border-box;
+  padding: 8px 10px; margin: 0; white-space: normal; border-bottom: 1px solid var(--fc-line); }
+#fc-photo-guide .image-container { height: auto !important; flex: none; padding: 30px 8px 8px; }
+#fc-photo-guide .image-container > button {
+  width: 100%; height: auto !important; aspect-ratio: 3 / 4; min-height: 0; }
+#fc-photo-guide .image-frame { width: 100% !important; height: 100% !important; }
+#fc-photo-guide .image-frame img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+
 /* 검사 안내 */
 .fc-note { padding: 11px 14px; border-left: 3px solid var(--fc-line); background: var(--fc-soft);
   border-radius: var(--fc-radius_sm); font-size: 13px; line-height: 1.6; color: var(--fc-ink); }
@@ -126,6 +137,46 @@ footer { display: none !important; }
 .fc-note--warn { border-left-color: var(--fc-warn); }
 .fc-note--err { border-left-color: var(--fc-err); }
 .fc-note--hint { color: var(--fc-sub); }
+
+/* 전신 사진이 없을 때: 휴대폰 연결 안내와 동작을 한 카드로 묶는다. */
+#fc-capture-card { margin: 8px 0 12px; padding: 20px !important;
+  border: 1px solid var(--fc-line) !important; border-radius: 14px !important;
+  background: var(--fc-soft) !important; box-shadow: none !important; }
+#fc-capture-card > .styler { background: transparent !important; border: 0 !important; }
+#fc-capture-card .fc-capture-intro { display: flex; align-items: center; gap: 14px; }
+#fc-capture-card .fc-capture-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px;
+  background: var(--fc-surface); border: 1px solid var(--fc-line); border-radius: 12px; color: var(--fc-ink); }
+#fc-capture-card .fc-capture-icon svg { width: 26px; height: 26px; }
+#fc-capture-card .fc-capture-copy h3 { margin: 0 0 5px; font-size: 18px; line-height: 1.4;
+  font-weight: 700; letter-spacing: -.025em; color: var(--fc-ink); }
+#fc-capture-card .fc-capture-copy p { margin: 0; font-size: 13px; line-height: 1.6;
+  color: var(--fc-ink); opacity: .65; }
+#fc-capture-card .fc-capture-actions { margin-top: 16px; gap: 10px !important; align-items: center; }
+#fc-capture-start, #fc-capture-cancel { min-height: 46px; border-radius: 8px !important;
+  padding: 11px 18px !important; font-size: 14px !important; font-weight: 600 !important; }
+#fc-capture-start { background: var(--fc-accent) !important; border: 1px solid var(--fc-accent) !important;
+  color: var(--fc-accent_ink) !important; transition: opacity .15s; }
+#fc-capture-start:hover:not(:disabled) { opacity: .85; }
+#fc-capture-cancel { background: transparent !important; border: 1px solid var(--fc-line) !important;
+  color: var(--fc-ink) !important; }
+#fc-capture-start:focus-visible, #fc-capture-cancel:focus-visible {
+  outline: 2px solid var(--fc-ink); outline-offset: 3px; }
+#fc-capture-card:not(:has(#fc-capture-connection a, #fc-capture-connection p)) #fc-capture-cancel,
+#fc-capture-connection:not(:has(a, p)) { display: none !important; }
+#fc-capture-connection { margin-top: 6px; }
+#fc-capture-connection .fc-capture-qr { padding: 20px !important; border-radius: 10px;
+  border-color: var(--fc-line) !important; background: var(--fc-surface); }
+#fc-capture-connection .fc-capture-qr p, #fc-capture-connection > div > p {
+  font-size: 13px; line-height: 1.65; }
+#fc-capture-connection .fc-capture-qr a { display: inline-block; margin-top: 4px;
+  font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  #fc-capture-card { padding: 16px !important; }
+  #fc-capture-card .fc-capture-intro { gap: 10px; }
+  #fc-capture-card .fc-capture-copy h3 { font-size: 17px; }
+  #fc-capture-card .fc-capture-actions { flex-direction: column; }
+  #fc-capture-start, #fc-capture-cancel { width: 100%; flex-basis: auto !important; }
+}
 
 /* gradio 기본 글자색(prose)이 상단 바 색을 덮지 않게 */
 .fc-header .fc-logo { color: var(--fc-header_ink) !important; }

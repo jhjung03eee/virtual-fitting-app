@@ -52,6 +52,35 @@ class PhotoCheck:
         return '\n'.join(lines)
 
 
+@dataclass
+class PhotoInspection:
+    """정규화 사진과 같은 포즈 결과로 만든 판정/가이드. PC와 모바일이 공유한다."""
+    image: object = field(repr=False)
+    check: PhotoCheck
+    guide: object = field(default=None, repr=False)
+    pose_checked: bool = True
+
+
+def inspect_photo(image) -> PhotoInspection:
+    """EXIF 회전을 보정하고 포즈 추론은 한 번만 수행한다. 실패는 통과와 구분한다."""
+    from PIL import ImageOps
+    from photo_guide import draw_guide
+
+    normalized = ImageOps.exif_transpose(image).convert('RGB')
+    try:
+        landmarks, seg_mask = run_pose(normalized)
+    except Exception:
+        # 빈 랜드마크를 주면 check_photo가 포즈를 다시 실행하지 않는다.
+        check = check_photo(normalized, [])
+        check.errors = [error for error in check.errors if '사람을 찾지 못했어요' not in error]
+        check.warnings.append('자세 검사를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
+        return PhotoInspection(normalized, check, pose_checked=False)
+    # 인식 성공이지만 사람이 없으면 빈 목록을 전달해 기존 재촬영 판정을 사용한다.
+    check = check_photo(normalized, landmarks if landmarks is not None else [], seg_mask)
+    guide = draw_guide(normalized, landmarks, check) if landmarks else None
+    return PhotoInspection(normalized, check, guide)
+
+
 def run_pose(image):
     """포즈를 한 번 돌려 (landmarks, seg_mask) 를 돌려준다. 실패하면 예외를 그대로 올린다.
 

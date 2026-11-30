@@ -1,0 +1,8 @@
+# UI / photo inspection versions already exercised in the local browser tests.
+gradio==6.30.0
+qrcode==8.2
+mediapipe==1.1.0
+scikit-image==0.26.0
+easyocr==1.7.2
+# Optional transport, used only when explicitly selecting ngrok in the notebook.
+pyngrok>=7,<8

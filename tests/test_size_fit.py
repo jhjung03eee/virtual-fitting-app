@@ -140,8 +140,8 @@ class TestRecommend(unittest.TestCase):
             'M': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 30.0}})
         rec = recommend(tee, body)
         sl = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
-        self.assertEqual((sl['S'].ease_cm, sl['S'].label), (-12.0, '짧은 반팔'))    # 23 + 20 − 55
-        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (-2.0, '반팔'))
+        self.assertEqual((sl['S'].ease_cm, sl['S'].label), (-12.0, '반팔'))         # 23 + 20 − 55
+        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (-2.0, '긴 반팔'))
         self.assertEqual(rec.ranked[0].score, rec.ranked[1].score)                  # 반팔 소매는 점수에 안 들어감
         self.assertTrue(any('팔꿈치' in n for n in rec.notes))
         shirt = SizeChart(name='셔츠', category='upper', sizes={
@@ -153,6 +153,10 @@ class TestRecommend(unittest.TestCase):
         self.assertEqual((sl['L'].ease_cm, sl['L'].label), (9.0, '롱'))
         self.assertEqual(rec.best.size, 'M')
         self.assertFalse(any('사용하지 않았습니다' in n for n in recommend(UPPER, body).notes))   # 추정 항목은 안내 안 함
+        uniqlo = SizeChart(name='등중심~소매', category='upper', sizes={
+            'M': {'chest': 52.0, 'shoulder': 43.0, 'back_sleeve': 42.0}})
+        d = next(d for d in recommend(uniqlo, body).best.dimensions if d.dimension == 'sleeve')
+        self.assertEqual((d.garment_cm, d.ease_cm, d.label), (42.0, -13.0, '반팔'))   # 어깨 절반을 또 더하지 않는다
 
     def test_only_size_dimensions_are_used(self):
         """판정 항목(2026-10-26): 상의 총장·어깨·가슴, 하의 총장·허리. 엉덩이는 치수표에 있어도 안 쓴다.

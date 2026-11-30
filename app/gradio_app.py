@@ -151,7 +151,7 @@ def _recommend(chart_file, height, shoulder, chest, waist):
 # 여유분 판정(size_fit.FIT_BANDS 라벨) → 표의 색 점
 FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': 'mute', '오버핏': 'mute',
             '짧음': 'warn', '롱': 'mute', '아주 롱': 'mute',
-            '짧은 반팔': 'mute', '반팔': 'ok', '팔꿈치 덮음': 'mute'}
+            '짧은 반팔': 'mute', '반팔': 'ok', '긴 반팔': 'ok', '팔꿈치 덮음': 'mute'}
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 

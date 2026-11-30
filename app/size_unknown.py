@@ -42,14 +42,17 @@ MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 # BodyProfile 필드 → 회귀식 부위. 상의는 어깨·가슴, 하의는 허리 (size_fit.SIZE_DIMENSIONS 와 같은 범위)
 PREDICT = {
-    'upper': {'shoulder_cm': 'shoulder', 'chest_circumference_cm': 'chest', 'torso_length_cm': 'length'},
+    'upper': {'shoulder_cm': 'shoulder', 'chest_circumference_cm': 'chest', 'torso_length_cm': 'length',
+              'reach_wrist_cm': 'sleeve', 'reach_elbow_cm': 'sleeve_elbow'},
     'lower': {'waist_circumference_cm': 'waist'},
 }
-# 줄자로 재기 어려워 늘 추정만 하는 항목 (F-42 몸통 길이 = 목뒤높이 − 샅높이). 입력 모드 판단에서 뺀다
-ESTIMATE_ONLY = ('torso_length_cm',)
+# 줄자로 재기 어려워 늘 추정만 하는 항목. 입력 모드 판단에서 뺀다
+# (F-42 몸통 길이 = 목뒤높이 − 샅높이, F-43 목 뒤~손목, 목 뒤~팔꿈치)
+ESTIMATE_ONLY = ('torso_length_cm', 'reach_wrist_cm', 'reach_elbow_cm')
 # 둘레는 치수표 단면과 비교할 때 ÷2 (body_profile.BodyProfile.to_chart_dimensions 와 같은 규칙)
 TO_CHART = {'shoulder_cm': ('shoulder', False), 'chest_circumference_cm': ('chest', True),
-            'waist_circumference_cm': ('waist', True), 'torso_length_cm': ('length', False)}
+            'waist_circumference_cm': ('waist', True), 'torso_length_cm': ('length', False),
+            'reach_wrist_cm': ('sleeve', False), 'reach_elbow_cm': ('sleeve_elbow', False)}
 SEX = {'남': 'm', '남자': 'm', 'm': 'm', 'male': 'm', '여': 'f', '여자': 'f', 'f': 'f', 'female': 'f'}
 CONFIDENT = 0.6
 DEFAULT_SAMPLES = 2000
@@ -137,7 +140,8 @@ def _main_garment_cm(fit) -> Optional[float]:
 
 
 LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레', 'waist_circumference_cm': '허리둘레',
-         'torso_length_cm': '몸통 길이(목 뒤~가랑이)'}
+         'torso_length_cm': '몸통 길이(목 뒤~가랑이)', 'reach_wrist_cm': '목 뒤~손목',
+         'reach_elbow_cm': '목 뒤~팔꿈치'}
 
 
 def predict(category: str, sex: str, height_cm: float, weight_kg: float,

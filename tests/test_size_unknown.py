@@ -27,7 +27,7 @@ class TestSizeUnknown(unittest.TestCase):
     def test_model_file_has_both_sexes_and_parts(self):
         m = su.load_model()
         for sx in ('m', 'f'):
-            self.assertEqual(set(m['sex'][sx]['parts']), {'shoulder', 'chest', 'waist', 'length'})
+            self.assertEqual(set(m['sex'][sx]['parts']), {'shoulder', 'chest', 'waist', 'length', 'sleeve', 'sleeve_elbow'})
             self.assertIn('shoulder|chest', m['sex'][sx]['resid_corr'])
 
     def test_prediction_is_plausible(self):
@@ -85,7 +85,7 @@ class TestSizeUnknown(unittest.TestCase):
         """F-40: 나이 식은 기존 키·몸무게 식 옆에 덧붙인다(기존 식은 그대로). F-42 몸통 길이도 같이."""
         m = su.load_model()
         for sx in ('m', 'f'):
-            self.assertEqual(set(m['sex'][sx]['parts_age']), {'shoulder', 'chest', 'waist', 'length'})
+            self.assertEqual(set(m['sex'][sx]['parts_age']), {'shoulder', 'chest', 'waist', 'length', 'sleeve', 'sleeve_elbow'})
             self.assertIn('length', m['sex'][sx]['parts'])
             self.assertIn('d_age', m['sex'][sx]['parts_age']['waist'])
             lo, hi = m['sex'][sx]['age_range']

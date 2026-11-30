@@ -9,7 +9,9 @@
   "shoulder": "088. 어깨사이너비",
   "chest": "042. 젖가슴둘레",
   "waist": "045. 허리둘레",
-  "length": "003. 목뒤높이 − 009. 샅높이 (공개용 직접측정, 상의 총장과 비교)"
+  "length": "003. 목뒤높이 − 009. 샅높이 (공개용 직접측정, 상의 총장과 비교)",
+  "sleeve": "목뒤어깨사이길이 ÷ 2 + 팔길이 (목 뒤~손목, 어깨너비 ÷ 2 + 소매길이와 비교)",
+  "sleeve_elbow": "목뒤어깨사이길이 ÷ 2 + 위팔길이 (목 뒤~팔꿈치, 반팔 소매 끝 위치)"
  },
  "sex": {
   "m": {
@@ -47,6 +49,22 @@
      "resid_sd_cm": 2.17,
      "test_mae_cm": 1.74,
      "test_rmse_cm": 2.16
+    },
+    "sleeve": {
+     "a": 2.7119,
+     "b_height": 0.42507,
+     "c_weight": 0.05299,
+     "resid_sd_cm": 1.93,
+     "test_mae_cm": 1.58,
+     "test_rmse_cm": 2.02
+    },
+    "sleeve_elbow": {
+     "a": 6.4759,
+     "b_height": 0.26009,
+     "c_weight": 0.04891,
+     "resid_sd_cm": 1.49,
+     "test_mae_cm": 1.12,
+     "test_rmse_cm": 1.44
     }
    },
    "resid_corr": {
@@ -54,8 +72,17 @@
     "shoulder|waist": -0.073,
     "chest|waist": 0.194,
     "shoulder|length": -0.063,
+    "shoulder|sleeve": 0.354,
+    "shoulder|sleeve_elbow": 0.437,
     "chest|length": -0.26,
-    "waist|length": 0.134
+    "chest|sleeve": 0.178,
+    "chest|sleeve_elbow": 0.144,
+    "waist|length": 0.134,
+    "waist|sleeve": -0.088,
+    "waist|sleeve_elbow": -0.06,
+    "length|sleeve": -0.332,
+    "length|sleeve_elbow": -0.159,
+    "sleeve|sleeve_elbow": 0.774
    },
    "parts_age": {
     "shoulder": {
@@ -93,6 +120,24 @@
      "resid_sd_cm": 2.07,
      "test_mae_cm": 1.65,
      "test_rmse_cm": 2.06
+    },
+    "sleeve": {
+     "a": 8.6755,
+     "b_height": 0.39589,
+     "c_weight": 0.05599,
+     "d_age": -0.02715,
+     "resid_sd_cm": 1.89,
+     "test_mae_cm": 1.53,
+     "test_rmse_cm": 1.98
+    },
+    "sleeve_elbow": {
+     "a": 9.9732,
+     "b_height": 0.24298,
+     "c_weight": 0.05067,
+     "d_age": -0.01592,
+     "resid_sd_cm": 1.47,
+     "test_mae_cm": 1.09,
+     "test_rmse_cm": 1.41
     }
    },
    "resid_corr_age": {
@@ -100,8 +145,17 @@
     "shoulder|waist": -0.083,
     "chest|waist": 0.124,
     "shoulder|length": -0.05,
+    "shoulder|sleeve": 0.351,
+    "shoulder|sleeve_elbow": 0.435,
     "chest|length": -0.312,
-    "waist|length": -0.044
+    "chest|sleeve": 0.207,
+    "chest|sleeve_elbow": 0.164,
+    "waist|length": -0.044,
+    "waist|sleeve": 0.027,
+    "waist|sleeve_elbow": 0.029,
+    "length|sleeve": -0.293,
+    "length|sleeve_elbow": -0.122,
+    "sleeve|sleeve_elbow": 0.768
    },
    "age_range": [
     20,
@@ -145,6 +199,22 @@
      "resid_sd_cm": 2.02,
      "test_mae_cm": 1.59,
      "test_rmse_cm": 2.02
+    },
+    "sleeve": {
+     "a": 5.0101,
+     "b_height": 0.39358,
+     "c_weight": 0.08253,
+     "resid_sd_cm": 2.01,
+     "test_mae_cm": 1.4,
+     "test_rmse_cm": 1.89
+    },
+    "sleeve_elbow": {
+     "a": 9.0379,
+     "b_height": 0.2321,
+     "c_weight": 0.07116,
+     "resid_sd_cm": 1.35,
+     "test_mae_cm": 1.02,
+     "test_rmse_cm": 1.37
     }
    },
    "resid_corr": {
@@ -152,8 +222,17 @@
     "shoulder|waist": 0.036,
     "chest|waist": 0.53,
     "shoulder|length": 0.035,
+    "shoulder|sleeve": 0.314,
+    "shoulder|sleeve_elbow": 0.454,
     "chest|length": -0.146,
-    "waist|length": 0.067
+    "chest|sleeve": 0.087,
+    "chest|sleeve_elbow": 0.101,
+    "waist|length": 0.067,
+    "waist|sleeve": 0.035,
+    "waist|sleeve_elbow": 0.07,
+    "length|sleeve": -0.248,
+    "length|sleeve_elbow": -0.159,
+    "sleeve|sleeve_elbow": 0.711
    },
    "parts_age": {
     "shoulder": {
@@ -191,6 +270,24 @@
      "resid_sd_cm": 1.98,
      "test_mae_cm": 1.58,
      "test_rmse_cm": 1.99
+    },
+    "sleeve": {
+     "a": 10.5349,
+     "b_height": 0.36338,
+     "c_weight": 0.09044,
+     "d_age": -0.02702,
+     "resid_sd_cm": 1.98,
+     "test_mae_cm": 1.39,
+     "test_rmse_cm": 1.85
+    },
+    "sleeve_elbow": {
+     "a": 10.4287,
+     "b_height": 0.2245,
+     "c_weight": 0.07316,
+     "d_age": -0.0068,
+     "resid_sd_cm": 1.34,
+     "test_mae_cm": 1.02,
+     "test_rmse_cm": 1.37
     }
    },
    "resid_corr_age": {
@@ -198,8 +295,17 @@
     "shoulder|waist": -0.029,
     "chest|waist": 0.442,
     "shoulder|length": 0.016,
+    "shoulder|sleeve": 0.335,
+    "shoulder|sleeve_elbow": 0.463,
     "chest|length": -0.228,
-    "waist|length": -0.043
+    "chest|sleeve": 0.149,
+    "chest|sleeve_elbow": 0.127,
+    "waist|length": -0.043,
+    "waist|sleeve": 0.136,
+    "waist|sleeve_elbow": 0.115,
+    "length|sleeve": -0.22,
+    "length|sleeve_elbow": -0.149,
+    "sleeve|sleeve_elbow": 0.712
    },
    "age_range": [
     20,
@@ -210,5 +316,5 @@
   }
  },
  "age_method": "나이 추가 식: 성별·부위별 선형 회귀 a + b·키(cm) + c·몸무게(kg) + d·나이(세). 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_age.py",
- "length_method": "몸통 길이(목뒤높이 − 샅높이) 식: 성별 선형 회귀, 키·몸무게 / 키·몸무게·나이. 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_length.py"
+ "length_method": "길이 항목(몸통 길이, 목 뒤~손목, 목 뒤~팔꿈치) 식: 성별 선형 회귀, 키·몸무게 / 키·몸무게·나이. 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_length.py"
 }

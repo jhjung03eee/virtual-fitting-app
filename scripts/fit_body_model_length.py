@@ -1,17 +1,19 @@
-"""치수를 모를 때의 회귀식에 **몸통 길이**(목 뒤부터 가랑이까지)를 더해 상의 총장을 판정에 넣는다.
+"""치수를 모를 때의 회귀식에 **길이 항목**을 더해 상의 총장과 소매를 판정에 넣는다 (docs/PLAN.md F-42, F-43).
 
     python scripts/fit_body_model_length.py <body_len.csv> [--model data/body_models/sizekorea8_2020.json]
 
-몸통 길이 = 003 목뒤높이 − 009 샅높이 (사이즈코리아 8차 공개용 직접측정, cm).
-옷 총장(목옆점에서 밑단까지)과 비교하면 '밑단이 가랑이 높이보다 몇 cm 아래(+)/위(−)에 오는지'가 된다.
-목옆점과 목뒤점 높이는 거의 같다(3D 측정 평균 차이 1cm 안).
+- length       몸통 길이 = 003 목뒤높이 − 009 샅높이. 옷 총장(목옆점~밑단)과 비교하면
+               밑단이 가랑이 높이보다 몇 cm 아래(+)/위(−)에 오는지. 목옆점과 목뒤점 높이는 거의 같다.
+- sleeve       목 뒤 가운데 ~ 손목 = 목뒤어깨사이길이 ÷ 2 + 팔길이.
+- sleeve_elbow 목 뒤 가운데 ~ 팔꿈치 = 목뒤어깨사이길이 ÷ 2 + 위팔길이.
+               옷 쪽은 어깨너비 ÷ 2 + 소매길이. 어깨 절반을 더해야 어깨선이 팔로 내려간 드롭숄더도 같은 기준으로 비교된다.
 
-성별마다 기존 `parts`(키, 몸무게)와 `parts_age`(키, 몸무게, 나이)에 `length` 를 추가하고,
-기존 부위(어깨, 가슴, 허리)와의 잔차 상관을 `resid_corr`, `resid_corr_age` 에 덧붙인다.
-기존 부위 계수는 건드리지 않는다. 키, 몸무게 식의 상관도 공개용 데이터로 계산한다(기존 식과 같은 조사, 같은 부위).
+성별마다 기존 `parts`(키, 몸무게)와 `parts_age`(키, 몸무게, 나이)에 위 항목을 추가하고,
+모든 부위 쌍의 잔차 상관 중 새 항목이 낀 것을 `resid_corr`, `resid_corr_age` 에 덧붙인다.
+기존 부위(어깨, 가슴, 허리) 계수와 그 사이 상관은 건드리지 않는다.
 
-CSV 열: sex(M/F), age, height, weight, shoulder, bust, waist, neck_back_height, crotch_height (cm).
-**원자료는 저장소에 올리지 않는다** — 계수만 커밋한다.
+CSV 열: sex(M/F), age, height, weight, shoulder, bust, waist, neck_back_height, crotch_height,
+neck_shoulder_across, upper_arm, arm (cm). `make_body_len_csv.py` 형식. **원자료는 저장소에 올리지 않는다** — 계수만 커밋한다.
 """
 import argparse
 import csv
@@ -23,6 +25,9 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OTHERS = {'shoulder': 'shoulder', 'chest': 'bust', 'waist': 'waist'}
+NEW = ('length', 'sleeve', 'sleeve_elbow')
+RAW = ('height', 'weight', 'age', 'shoulder', 'bust', 'waist', 'neck_back_height', 'crotch_height',
+       'neck_shoulder_across', 'upper_arm', 'arm')
 
 
 def load(path):
@@ -31,12 +36,14 @@ def load(path):
         for r in csv.DictReader(f):
             sx = {'M': 'm', 'F': 'f'}.get(r['sex'].strip())
             try:
-                v = {k: float(r[k]) for k in ('height', 'weight', 'age', 'shoulder', 'bust', 'waist',
-                                             'neck_back_height', 'crotch_height')}
+                v = {k: float(r[k]) for k in RAW}
             except (KeyError, ValueError):
                 continue
             v['length'] = v['neck_back_height'] - v['crotch_height']
-            if sx and 120 <= v['height'] <= 220 and 30 <= v['weight'] <= 200 and 30 <= v['length'] <= 110:
+            v['sleeve'] = v['neck_shoulder_across'] / 2 + v['arm']
+            v['sleeve_elbow'] = v['neck_shoulder_across'] / 2 + v['upper_arm']
+            if (sx and 120 <= v['height'] <= 220 and 30 <= v['weight'] <= 200 and 30 <= v['length'] <= 110
+                    and 50 <= v['sleeve'] <= 110 and 30 <= v['sleeve_elbow'] < v['sleeve']):
                 people[sx].append(v)
     return people
 
@@ -67,7 +74,9 @@ def main():
     people = load(a.data)
     rng = random.Random(a.seed)
     model['columns']['length'] = '003. 목뒤높이 − 009. 샅높이 (공개용 직접측정, 상의 총장과 비교)'
-    model['length_method'] = ('몸통 길이(목뒤높이 − 샅높이) 식: 성별 선형 회귀, 키·몸무게 / 키·몸무게·나이. '
+    model['columns']['sleeve'] = '목뒤어깨사이길이 ÷ 2 + 팔길이 (목 뒤~손목, 어깨너비 ÷ 2 + 소매길이와 비교)'
+    model['columns']['sleeve_elbow'] = '목뒤어깨사이길이 ÷ 2 + 위팔길이 (목 뒤~팔꿈치, 반팔 소매 끝 위치)'
+    model['length_method'] = ('길이 항목(몸통 길이, 목 뒤~손목, 목 뒤~팔꿈치) 식: 성별 선형 회귀, 키·몸무게 / 키·몸무게·나이. '
                               f'사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed {a.seed}. '
                               'scripts/fit_body_model_length.py')
     for sx, ps in people.items():
@@ -75,16 +84,21 @@ def main():
         cut = int(len(ps) * 0.8)
         train, test = ps[:cut], ps[cut:]
         m = model['sex'][sx]
-        print(f'\n[{sx}] 학습 {len(train)}명, 평가 {len(test)}명, 몸통 길이 평균 {np.mean([p["length"] for p in ps]):.1f}cm')
+        print(f'\n[{sx}] 학습 {len(train)}명, 평가 {len(test)}명, 평균',
+              {k: round(float(np.mean([p[k] for p in ps])), 1) for k in NEW})
         for key, corr_key, cols in (('parts', 'resid_corr', ('height', 'weight')),
                                     ('parts_age', 'resid_corr_age', ('height', 'weight', 'age'))):
-            coef, res_len = fit(train, test, cols, 'length')
-            m[key]['length'] = coef
+            res = {}
+            for part in NEW:
+                m[key][part], res[part] = fit(train, test, cols, part)
             for part, col in OTHERS.items():
-                _, res = fit(train, test, cols, col)
-                m[corr_key][f'{part}|length'] = round(float(np.corrcoef(res, res_len)[0, 1]), 3)
-            print(f'  {key:9s} 평가 MAE {coef["test_mae_cm"]:.2f}cm, 잔차 상관',
-                  {k: v for k, v in m[corr_key].items() if 'length' in k})
+                _, res[part] = fit(train, test, cols, col)
+            names = list(OTHERS) + list(NEW)
+            for i, p in enumerate(names):
+                for q in names[i + 1:]:
+                    if p in NEW or q in NEW:
+                        m[corr_key][f'{p}|{q}'] = round(float(np.corrcoef(res[p], res[q])[0, 1]), 3)
+            print(f'  {key:9s} 평가 MAE', {p: m[key][p]['test_mae_cm'] for p in NEW})
     with open(a.model, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(model, f, ensure_ascii=False, indent=1)
     print('\n저장:', a.model)

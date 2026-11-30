@@ -150,7 +150,8 @@ def _recommend(chart_file, height, shoulder, chest, waist):
 
 # 여유분 판정(size_fit.FIT_BANDS 라벨) → 표의 색 점
 FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': 'mute', '오버핏': 'mute',
-            '짧음': 'warn', '롱': 'mute', '아주 롱': 'mute'}
+            '짧음': 'warn', '롱': 'mute', '아주 롱': 'mute',
+            '짧은 반팔': 'mute', '반팔': 'ok', '팔꿈치 덮음': 'mute'}
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
@@ -407,6 +408,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">표의 숫자 = 옷 단면 − 예측한 몸 단면 (cm). + 는 여유, − 는 옷이 작음'
         + ('. 총장은 밑단이 가랑이 높이보다 몇 cm 아래(+) 또는 위(−)에 오는지' if 'length' in dims else '')
+        + ('. 소매는 소매 끝이 손목(반팔은 팔꿈치)보다 몇 cm 아래(+) 또는 위(−)인지' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
     )

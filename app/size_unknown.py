@@ -21,6 +21,10 @@
 3) 추천: 확률이 가장 큰 사이즈. 확률이 60% 미만이면 경계에 있다는 뜻 — 줄자로 주 부위(상의 가슴,
    하의 허리) 하나만 재 넣으라고 안내한다. 줄자로 잰 항목이 있으면 그 항목은 예측하지 않고 그대로 쓴다.
 
+4) 경계 안내 (F-41): 확률을 낼 때 뽑은 같은 몸들로, 사이즈마다 "끼게 맞을 가능성"(주 부위 여유가 타이트 이하)과
+   "헐렁하게 맞을 가능성"(루즈 이상)도 센다. 경계일 때 1·2등 사이즈 중 작은 쪽은 낄 가능성, 큰 쪽은 헐렁할
+   가능성을 숫자로 보여 준다. 추천하는 사이즈는 바꾸지 않는다 — 큰 쪽으로 바꾸면 적중률이 떨어졌다(F-41).
+
 평가(사이즈코리아 평가용 20%, 1019명, 치수표 9개): '치수를 알 때'의 추천과 같은 사이즈를 고른 비율은
 성별 평균값만 쓸 때보다 높고, 확률 60% 이상으로 답한 경우 대부분 일치했다 — 수치는 docs/PLAN.md F-37.
 """
@@ -31,7 +35,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from size_fit import Recommendation, SizeChart, recommend
+from size_fit import HARD_LIMIT_DIMENSIONS, Recommendation, SizeChart, recommend
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           'data', 'body_models', 'sizekorea8_2020.json')
@@ -47,6 +51,9 @@ TO_CHART = {'shoulder_cm': ('shoulder', False), 'chest_circumference_cm': ('ches
 SEX = {'남': 'm', '남자': 'm', 'm': 'm', 'male': 'm', '여': 'f', '여자': 'f', 'f': 'f', 'female': 'f'}
 CONFIDENT = 0.6
 DEFAULT_SAMPLES = 2000
+# 주 부위(상의 가슴, 하의 허리)의 핏 라벨 묶음 (size_fit.FIT_BANDS 의 라벨). 경계 안내(F-41)에 쓴다
+TIGHT_LABELS = ('작음', '타이트')
+LOOSE_LABELS = ('루즈', '오버핏')
 
 _MODEL = None
 
@@ -78,11 +85,53 @@ class UnknownRecommendation:
     point_best: Optional[str]            # 예측값 한 점으로만 고른 사이즈 (비교용)
     prediction: Prediction
     samples: int
+    # 사이즈 → {'tight': 끼게 맞을 가능성, 'loose': 헐렁하게 맞을 가능성} (그 사이즈를 입었다고 할 때, F-41)
+    fit_chances: Dict[str, Dict[str, float]] = field(default_factory=dict)
 
     @property
     def confident(self) -> bool:
         best = self.recommendation.best
         return best is not None and self.probabilities.get(best.size, 0.0) >= CONFIDENT
+
+    @property
+    def runner_up(self) -> Optional[str]:
+        """확률 2등 사이즈 (확률이 0이면 None)."""
+        best = self.recommendation.best
+        if best is None:
+            return None
+        order = list(self.probabilities)
+        others = [s for s in order if s != best.size and self.probabilities[s] > 0]
+        return max(others, key=lambda s: (self.probabilities[s], -order.index(s))) if others else None
+
+    def boundary_hint(self) -> str:
+        """경계(1등 확률이 CONFIDENT 미만)일 때의 안내 한 줄. 경계가 아니거나 견줄 사이즈가 없으면 ''.
+
+        1·2등 사이즈 중 옷이 작은 쪽은 끼게 맞을 가능성, 큰 쪽은 헐렁하게 맞을 가능성을 알려 준다.
+        """
+        best, second = self.recommendation.best, self.runner_up
+        if best is None or second is None or self.confident or not self.fit_chances:
+            return ''
+        garment = {fit.size: _main_garment_cm(fit) for fit in self.recommendation.ranked}
+        if garment.get(best.size) is None or garment.get(second) is None or garment[best.size] == garment[second]:
+            return ''
+        small, large = sorted((best.size, second), key=lambda s: garment[s])
+        tight = self.fit_chances[small]['tight'] * 100
+        loose = self.fit_chances[large]['loose'] * 100
+        return (f'{small} 사이즈가 끼게 맞을 가능성 약 {tight:.0f}%, {large} 사이즈가 헐렁하게 맞을 가능성 약 {loose:.0f}%. '
+                f'딱 맞게 입으려면 {small} 사이즈, 넉넉하게 입으려면 {large} 사이즈를 고르세요.')
+
+
+def _main_dimension(fit):
+    """사이즈 판정의 주 부위(상의 가슴, 하의 허리) 항목. 없으면 None."""
+    for d in fit.dimensions:
+        if d.dimension in HARD_LIMIT_DIMENSIONS:
+            return d
+    return None
+
+
+def _main_garment_cm(fit) -> Optional[float]:
+    d = _main_dimension(fit)
+    return d.garment_cm if d is not None else None
 
 
 LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레', 'waist_circumference_cm': '허리둘레'}
@@ -162,12 +211,24 @@ def _cholesky(cov: List[List[float]]) -> List[List[float]]:
 
 def size_probabilities(chart: SizeChart, pred: Prediction, samples: int = DEFAULT_SAMPLES) -> Dict[str, float]:
     """예측 분포에서 몸을 samples 개 뽑아 size_fit.recommend 1등의 비율을 센다."""
+    return _simulate(chart, pred, samples)[0]
+
+
+def size_fit_chances(chart: SizeChart, pred: Prediction, samples: int = DEFAULT_SAMPLES) -> Dict[str, Dict[str, float]]:
+    """같은 몸들로, 사이즈마다 주 부위가 끼게(타이트 이하)·헐렁하게(루즈 이상) 맞는 비율을 센다 (F-41)."""
+    return _simulate(chart, pred, samples)[1]
+
+
+def _simulate(chart: SizeChart, pred: Prediction, samples: int = DEFAULT_SAMPLES):
+    """(사이즈별 1등 비율, 사이즈별 끼게·헐렁하게 맞는 비율). 난수 순서는 size_probabilities 의 기존 구현과 같다."""
     fields = [f for f in pred.sd if pred.sd[f] > 0]
     cov = [[pred.sd[a] * pred.sd[b] * (1.0 if i == j else pred.corr.get(f'{a}|{b}', pred.corr.get(f'{b}|{a}', 0.0)))
             for j, b in enumerate(fields)] for i, a in enumerate(fields)]
     L = _cholesky(cov) if fields else []
     rng = random.Random(pred.seed)
     counts = {s: 0 for s in chart.sizes}
+    tight = {s: 0 for s in chart.sizes}
+    loose = {s: 0 for s in chart.sizes}
     used = 0
     for _ in range(samples if fields else 1):
         z = [rng.gauss(0.0, 1.0) for _ in fields]
@@ -178,7 +239,15 @@ def size_probabilities(chart: SizeChart, pred: Prediction, samples: int = DEFAUL
         if rec.best is not None:
             counts[rec.best.size] += 1
             used += 1
-    return {s: (c / used if used else 0.0) for s, c in counts.items()}
+            for fit in rec.ranked:
+                d = _main_dimension(fit)
+                if d is not None:
+                    tight[fit.size] += d.label in TIGHT_LABELS
+                    loose[fit.size] += d.label in LOOSE_LABELS
+    probs = {s: (c / used if used else 0.0) for s, c in counts.items()}
+    chances = {s: {'tight': tight[s] / used if used else 0.0, 'loose': loose[s] / used if used else 0.0}
+               for s in chart.sizes}
+    return probs, chances
 
 
 def size_input_mode(category: str, sex, height_cm, weight_kg, measured: Dict[str, float]) -> str:
@@ -202,10 +271,10 @@ def recommend_unknown(chart: SizeChart, sex: str, height_cm: float, weight_kg: f
     """치수를 모를 때의 추천. 결과의 recommendation 은 size_fit.Recommendation 이라 기존 화면 코드로 그릴 수 있다."""
     pred = predict(chart.category, sex, height_cm, weight_kg, measured, model, age=age)
     point = recommend(chart, to_chart_body(pred.profile))
-    probs = size_probabilities(chart, pred, samples)
+    probs, chances = _simulate(chart, pred, samples)
     point_best = point.best.size if point.best else None
     if point.best is not None and any(probs.values()):
         order = list(chart.sizes)                    # 동률이면 치수표 순서상 앞(작은) 사이즈
         top = max(order, key=lambda s: (probs[s], -order.index(s)))
         point.best = next((f for f in point.ranked if f.size == top), point.best)
-    return UnknownRecommendation(point, probs, point_best, pred, samples)
+    return UnknownRecommendation(point, probs, point_best, pred, samples, chances)

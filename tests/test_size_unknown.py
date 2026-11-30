@@ -96,6 +96,50 @@ class TestSizeUnknown(unittest.TestCase):
         with self.assertRaises(ValueError):
             su.predict('upper', '남', 175, 70, age=90)
 
+    def test_fit_chances_do_not_change_probabilities(self):
+        """F-41: 끼게·헐렁하게 맞을 가능성은 같은 몸들로 세기만 한다 — 확률과 추천은 그대로여야 한다."""
+        chart = next(c for c in charts() if c.category == 'upper')
+        pred = su.predict('upper', '남', 175, 70)
+        u = su.recommend_unknown(chart, '남', 175, 70, samples=300)
+        self.assertEqual(u.probabilities, su.size_probabilities(chart, pred, 300))
+        self.assertEqual(u.fit_chances, su.size_fit_chances(chart, pred, 300))
+        self.assertEqual(set(u.fit_chances), set(chart.sizes))
+
+    def test_fit_chances_follow_garment_size(self):
+        """옷이 클수록 끼게 맞을 가능성은 줄고 헐렁하게 맞을 가능성은 는다."""
+        for chart in charts():
+            if chart.category not in su.PREDICT:
+                continue
+            main = 'chest' if chart.category == 'upper' else 'waist'
+            order = sorted((s for s in chart.sizes if main in chart.sizes[s]), key=lambda s: chart.sizes[s][main])
+            for sex, h, w in PEOPLE:
+                c = su.recommend_unknown(chart, sex, h, w, samples=300).fit_chances
+                for small, large in zip(order, order[1:]):
+                    self.assertGreaterEqual(c[small]['tight'], c[large]['tight'])
+                    self.assertLessEqual(c[small]['loose'], c[large]['loose'])
+                    self.assertTrue(0.0 <= c[small]['tight'] <= 1.0 and 0.0 <= c[small]['loose'] <= 1.0)
+
+    def test_boundary_hint_only_when_not_confident(self):
+        """경계일 때만 안내가 나오고, 1·2등 중 작은 옷 → 낄 가능성, 큰 옷 → 헐렁할 가능성 순서로 적는다."""
+        seen_hint = False
+        for chart in charts():
+            if chart.category not in su.PREDICT:
+                continue
+            main = 'chest' if chart.category == 'upper' else 'waist'
+            for sex, h, w in PEOPLE + [('남', 172, 68), ('남', 178, 76), ('여', 160, 52), ('여', 165, 60)]:
+                u = su.recommend_unknown(chart, sex, h, w, samples=300)
+                hint = u.boundary_hint()
+                if u.confident:
+                    self.assertEqual(hint, '')
+                    continue
+                if not hint:
+                    continue
+                seen_hint = True
+                small, large = sorted((u.recommendation.best.size, u.runner_up), key=lambda s: chart.sizes[s][main])
+                self.assertLess(hint.index(f'{small} 사이즈가 끼게'), hint.index(f'{large} 사이즈가 헐렁하게'))
+                self.assertIn(f'{u.fit_chances[small]["tight"] * 100:.0f}%', hint)
+        self.assertTrue(seen_hint, '경계인 경우가 하나도 없어 안내 문구를 확인하지 못했다')
+
     def test_bad_inputs(self):
         with self.assertRaises(ValueError):
             su.predict('upper', '', 175, 70)

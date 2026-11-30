@@ -388,12 +388,16 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         notes.append(f'확률이 {CONFIDENT * 100:.0f}% 미만이라 사이즈 경계에 있어요. '
                      '줄자로 가슴둘레(하의는 허리둘레)만 재서 위 칸에 넣으면 더 정확해집니다.')
     notes += rec.notes
+    # 경계일 때: 1·2등 사이즈가 각각 낄지 헐렁할지를 숫자로 (F-41). 추천 사이즈는 바꾸지 않는다
+    hint = u.boundary_hint()
+    hint_html = (f'<p class="fc-size__msg" style="font-size:15px;margin:6px 0 0">{html.escape(hint)}</p>' if hint else '')
     return (
         f'<div class="fc-size fc-unknown-card">{head}'
         f'<div class="fc-size__head"><span class="fc-size__big">{html.escape(best.size)}</span>'
         f'<span class="fc-size__verdict{"" if best.wearable else " is-no"}">{verdict}</span></div>'
         f'<p class="fc-unknown-prob">맞을 확률 {probs[best.size] * 100:.0f}%'
         f'{"" if probs[best.size] >= CONFIDENT else " · 경계에 있어요"}</p>'
+        f'{hint_html}'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준 · 예측 치수 기준</p>'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'

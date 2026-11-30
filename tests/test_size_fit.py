@@ -120,6 +120,18 @@ class TestRecommend(unittest.TestCase):
         self.assertNotIn('length', [d.dimension for d in rec.best.dimensions])
         self.assertTrue(any('총장' in n and '레귤러핏' in n for n in rec.notes))
 
+    def test_length_is_judged_when_torso_length_known(self):
+        """F-42: 몸통 길이를 알면 총장도 판정한다. 짧고 긴 것은 취향이라 입을 수 있음(wearable)은 바꾸지 않는다."""
+        rec = recommend(UPPER, {'chest': 47.0, 'shoulder': 44.0, 'length': 70.0})
+        by = {f.size: {d.dimension: d for d in f.dimensions} for f in rec.ranked}
+        self.assertEqual(by['M']['length'].ease_cm, -2.0)
+        self.assertEqual(by['M']['length'].label, '레귤러')
+        self.assertEqual(by['S']['length'].label, '레귤러')
+        self.assertTrue(all(f.wearable for f in rec.ranked))
+        self.assertTrue(any('가랑이' in n for n in rec.notes))
+        short = recommend(UPPER, {'chest': 47.0, 'shoulder': 44.0, 'length': 80.0})
+        self.assertEqual({d.dimension: d.label for d in short.ranked[0].dimensions}['length'], '짧음')
+
     def test_only_size_dimensions_are_used(self):
         """판정 항목(2026-10-26): 상의 총장·어깨·가슴, 하의 총장·허리. 소매·엉덩이는 치수표에 있어도 안 쓴다."""
         upper = SizeChart(name='소매 있는 티', category='upper', sizes={

@@ -149,7 +149,8 @@ def _recommend(chart_file, height, shoulder, chest, waist):
 
 
 # 여유분 판정(size_fit.FIT_BANDS 라벨) → 표의 색 점
-FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': 'mute', '오버핏': 'mute'}
+FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': 'mute', '오버핏': 'mute',
+            '짧음': 'warn', '롱': 'mute', '아주 롱': 'mute'}
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
@@ -211,7 +212,7 @@ def size_advice(chart_file, height, shoulder, chest, waist) -> str:
         for size in chart.sizes)
 
     dims = [d.dimension for d in best.dimensions]
-    has_length = any('length' in row for row in chart.sizes.values())
+    has_length = 'length' not in dims and any('length' in row for row in chart.sizes.values())
     header = ''.join(f'<th>{ko(d)}</th>' for d in dims) + ('<th>총장</th>' if has_length else '')
     rows = []
     for size in chart.sizes:
@@ -404,7 +405,9 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<div class="fc-unknown-bars" style="display:grid;gap:8px;margin:8px 0 14px">{bars}</div>'
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
-        '<p class="fc-size__legend">표의 숫자 = 옷 단면 − 예측한 몸 단면 (cm). + 는 여유, − 는 옷이 작음</p>'
+        '<p class="fc-size__legend">표의 숫자 = 옷 단면 − 예측한 몸 단면 (cm). + 는 여유, − 는 옷이 작음'
+        + ('. 총장은 밑단이 가랑이 높이보다 몇 cm 아래(+) 또는 위(−)에 오는지' if 'length' in dims else '')
+        + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
     )
 

@@ -8,7 +8,8 @@
   "weight": "125. 몸무게",
   "shoulder": "088. 어깨사이너비",
   "chest": "042. 젖가슴둘레",
-  "waist": "045. 허리둘레"
+  "waist": "045. 허리둘레",
+  "length": "003. 목뒤높이 − 009. 샅높이 (공개용 직접측정, 상의 총장과 비교)"
  },
  "sex": {
   "m": {
@@ -38,12 +39,23 @@
      "resid_sd_cm": 4.21,
      "test_mae_cm": 3.39,
      "test_rmse_cm": 4.21
+    },
+    "length": {
+     "a": 25.3833,
+     "b_height": 0.21166,
+     "c_weight": 0.10629,
+     "resid_sd_cm": 2.17,
+     "test_mae_cm": 1.74,
+     "test_rmse_cm": 2.16
     }
    },
    "resid_corr": {
     "shoulder|chest": 0.099,
     "shoulder|waist": -0.073,
-    "chest|waist": 0.194
+    "chest|waist": 0.194,
+    "shoulder|length": -0.063,
+    "chest|length": -0.26,
+    "waist|length": 0.134
    },
    "parts_age": {
     "shoulder": {
@@ -72,12 +84,24 @@
      "resid_sd_cm": 3.52,
      "test_mae_cm": 2.61,
      "test_rmse_cm": 3.3
+    },
+    "length": {
+     "a": 15.0454,
+     "b_height": 0.26224,
+     "c_weight": 0.1011,
+     "d_age": 0.04707,
+     "resid_sd_cm": 2.07,
+     "test_mae_cm": 1.65,
+     "test_rmse_cm": 2.06
     }
    },
    "resid_corr_age": {
     "shoulder|chest": 0.107,
     "shoulder|waist": -0.083,
-    "chest|waist": 0.124
+    "chest|waist": 0.124,
+    "shoulder|length": -0.05,
+    "chest|length": -0.312,
+    "waist|length": -0.044
    },
    "age_range": [
     20,
@@ -113,12 +137,23 @@
      "resid_sd_cm": 3.92,
      "test_mae_cm": 2.92,
      "test_rmse_cm": 3.65
+    },
+    "length": {
+     "a": 15.6771,
+     "b_height": 0.26452,
+     "c_weight": 0.09865,
+     "resid_sd_cm": 2.02,
+     "test_mae_cm": 1.59,
+     "test_rmse_cm": 2.02
     }
    },
    "resid_corr": {
     "shoulder|chest": 0.101,
     "shoulder|waist": 0.036,
-    "chest|waist": 0.53
+    "chest|waist": 0.53,
+    "shoulder|length": 0.035,
+    "chest|length": -0.146,
+    "waist|length": 0.067
    },
    "parts_age": {
     "shoulder": {
@@ -147,12 +182,24 @@
      "resid_sd_cm": 3.36,
      "test_mae_cm": 2.58,
      "test_rmse_cm": 3.36
+    },
+    "length": {
+     "a": 8.6392,
+     "b_height": 0.30298,
+     "c_weight": 0.08857,
+     "d_age": 0.03442,
+     "resid_sd_cm": 1.98,
+     "test_mae_cm": 1.58,
+     "test_rmse_cm": 1.99
     }
    },
    "resid_corr_age": {
     "shoulder|chest": 0.069,
     "shoulder|waist": -0.029,
-    "chest|waist": 0.442
+    "chest|waist": 0.442,
+    "shoulder|length": 0.016,
+    "chest|length": -0.228,
+    "waist|length": -0.043
    },
    "age_range": [
     20,
@@ -162,5 +209,6 @@
    "n_test_age": 555
   }
  },
- "age_method": "나이 추가 식: 성별·부위별 선형 회귀 a + b·키(cm) + c·몸무게(kg) + d·나이(세). 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_age.py"
+ "age_method": "나이 추가 식: 성별·부위별 선형 회귀 a + b·키(cm) + c·몸무게(kg) + d·나이(세). 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_age.py",
+ "length_method": "몸통 길이(목뒤높이 − 샅높이) 식: 성별 선형 회귀, 키·몸무게 / 키·몸무게·나이. 사이즈코리아 8차(2020~24) 공개용 치수 데이터, 무작위 80/20 seed 42. scripts/fit_body_model_length.py"
 }

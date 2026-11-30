@@ -31,6 +31,15 @@ FIT_BANDS = {
             (1.5, 4.0, '루즈'),
             (4.0, 99.0, '오버핏'),
         ],
+        # 총장 여유 = 옷 총장 − 몸통 길이(목뒤높이 − 샅높이). 0이면 밑단이 가랑이 높이, +면 그보다 아래.
+        # 기준: 남 175cm, 70kg(몸통 약 70cm)이 레귤러로 입는 유니클로 크루넥 M(68cm)이 −2,
+        #       실제로 입어 길어 보인 XL(74cm)이 +4 (F-31 실착). 짧고 긴 것은 취향이라 '작음' 같은 벌점은 주지 않는다.
+        'length': [
+            (-99.0, -6.0, '짧음'),
+            (-6.0, 3.0, '레귤러'),
+            (3.0, 7.0, '롱'),
+            (7.0, 99.0, '아주 롱'),
+        ],
     },
     'lower': {
         'waist': [
@@ -43,8 +52,9 @@ FIT_BANDS = {
 }
 
 # 사이즈 판정에 쓰는 항목 (2026-10-26 결정). 치수표에 소매·엉덩이·허벅지·밑위가 있어도 쓰지 않는다.
-# 총장은 몸에 대응하는 치수가 없어 점수에 넣지 않는다. 추천은 레귤러핏 옷 기준(2026-10-26)이라
-# 가슴·어깨(하의는 허리)에 맞는 사이즈의 총장을 그대로 보여 준다(앱 결과 표).
+# 상의 총장(F-42, 2026-11-30): 몸통 길이(목뒤높이 − 샅높이)를 알 때만 판정한다. 지금은 키·몸무게로
+# 추정할 때(size_unknown)만 몸통 길이가 들어온다. 중요도가 낮아(0.3) 가슴·어깨가 비슷할 때 가르는 역할.
+# 하의 총장은 몸에 대응하는 치수가 없어 치수표 값을 그대로 보여 준다(앱 결과 표).
 SIZE_DIMENSIONS = {
     'upper': ('length', 'shoulder', 'chest'),
     'lower': ('length', 'waist'),
@@ -61,7 +71,7 @@ DIMENSION_WEIGHT = {
 
 # '가장 좋은 핏'으로 볼 여유분 목표치 (단면 cm). 점수는 이 값과의 거리로 계산한다.
 IDEAL_EASE = {
-    'upper': {'chest': 5.0, 'shoulder': 0.5, 'length': 0.0},
+    'upper': {'chest': 5.0, 'shoulder': 0.5, 'length': -1.0},
     'lower': {'waist': 3.0, 'length': 0.0},
 }
 
@@ -212,7 +222,9 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float]) -> Recommendation:
         notes.append(
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
         )
-    if 'length' in dims:
+    if 'length' in dims and 'length' in body_cm and 'length' in FIT_BANDS.get(chart.category, {}):
+        notes.append('총장 = 옷 총장 − 목 뒤부터 가랑이까지 몸 길이. 0이면 밑단이 가랑이 높이, + 면 그보다 아래로 내려옵니다.')
+    elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준).')
 
     # 반대 방향도 알려야 한다. 래글런 소매 상의처럼 치수표에 어깨너비가 아예

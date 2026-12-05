@@ -159,13 +159,6 @@ FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': '
             '크롭': 'mute', '스탠다드': 'ok',
             '롱': 'mute', '짧음': 'warn', '아주 롱': 'mute',
             '짧은 반팔': 'mute', '반팔': 'ok', '긴 반팔': 'ok', '팔꿈치 덮음': 'mute'}
-
-
-def _cell_value(d) -> str:
-    """표 칸의 숫자. 총장은 여유분이 아니라 옷 총장(cm) 그대로, 나머지는 여유분(±cm)."""
-    return f'{d.garment_cm:g}' if d.dimension == 'length' else f'{d.ease_cm:+.1f}'
-
-
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
@@ -234,7 +227,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
     for size in chart.sizes:
         fit = by_size[size]
         cells = ''.join(
-            f'<td>{_cell_value(d)}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
+            f'<td>{d.ease_cm:+.1f}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
             f'{html.escape(d.label)}</span></td>' for d in fit.dimensions)
         if has_length:
             length = chart.sizes[size].get('length')
@@ -252,7 +245,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음.'
-        + (' 총장: 옷 총장 (cm)과, 키에 비해 크롭·스탠다드·롱 중 어떤 기장으로 입혀지는지.' if 'length' in dims else '')
+        + (' 총장: 옷 총장 − 키에 맞는 스탠다드 기장 총장 (cm). +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
         + '</p>'
         f'<ul class="fc-size__notes">{notes}</ul></div>'
     )
@@ -395,7 +388,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     rows = []
     for size in chart.sizes:
         cells = ''.join(
-            f'<td>{_cell_value(d)}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
+            f'<td>{d.ease_cm:+.1f}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
             f'{html.escape(d.label)}</span></td>' for d in by_size[size].dimensions)
         if has_length:
             length = chart.sizes[size].get('length')
@@ -431,7 +424,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'
-        + ('. 총장은 옷 총장 (cm)과, 키에 비해 크롭·스탠다드·롱 중 어떤 기장으로 입혀지는지' if 'length' in dims else '')
+        + ('. 총장은 옷 총장 − 키에 맞는 스탠다드 기장 총장 (cm). +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
         + ('. 소매는 목 뒤 기준으로 비교한 차이이며, 긴팔은 손목·반팔은 팔꿈치 기준 (cm)' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'

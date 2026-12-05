@@ -208,7 +208,8 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             margin = garment_cm - target
             dims.append(DimensionFit('length', garment_cm, target, round(margin, 1),
                                      length_reference.classify(garment_cm)))
-            continue  # 기장은 취향이라 점수에 넣지 않고, 사이즈마다 크롭·스탠다드·롱 중 무엇이 되는지만 보여 준다.
+            score += DIMENSION_WEIGHT['length'] * abs(margin)
+            continue
         if dimension not in used or dimension not in body_cm:
             continue  # 판정 항목이 아니거나 몸 치수를 모르는 항목은 뺀다
         body = body_cm[dimension]
@@ -256,8 +257,9 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
                    math.isfinite(row['length']) and row['length'] > 0 for row in chart.sizes.values()):
             length_reference = None
             incomplete_length = True
-            notes.append('일부 사이즈의 총장이 없어 기장 분류를 생략했습니다.')
-    usable = [d for d in dims if d != 'length' and d in body_cm]
+            notes.append('일부 사이즈의 총장이 없어 공정한 비교를 위해 모든 사이즈의 총장 점수를 제외했습니다.')
+    usable = [d for d in dims if (d != 'length' and d in body_cm) or
+              (d == 'length' and chart.category == 'upper' and length_reference is not None)]
     if not usable:
         return Recommendation(best=None, ranked=[], notes=[
             '치수표와 몸 치수에 공통 항목이 없습니다. '
@@ -269,13 +271,16 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
         notes.append(
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
         )
-    if 'length' in dims and chart.category == 'upper' and length_reference is not None:
-        notes.append(f'총장은 키 {length_reference.height_cm:g}cm에 비해 크롭·스탠다드·롱 중 어떤 기장으로 '
-                     f'입혀지는지 보여 주며 점수에는 넣지 않습니다 (시장조사 피팅모델 {LENGTH_RULES["sample_count"]}건 기준). '
+    if 'length' in usable and length_reference is not None:
+        notes.append(f'총장 목표: {length_reference.preference} {length_reference.target_cm:.1f}cm '
+                     f'(키 {length_reference.height_cm:g}cm · 시장조사 기준). '
+                     '총장에 표시한 값은 옷 총장 − 목표 총장으로, +는 목표보다 길고 −는 짧습니다. '
+                     '표의 크롭·스탠다드·롱은 키 대비 실제 옷 총장의 분류입니다.')
+        notes.append(f'총장은 시장조사 {LENGTH_RULES["sample_count"]}건에서 도출한 초기 기준이며 '
                      '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다.')
     elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준). '
-                     + ('키와 성별을 입력하면 사이즈마다 크롭·스탠다드·롱 중 어떤 기장이 되는지 보여 줍니다.'
+                     + ('총장 비교를 원하면 키와 성별을 입력해 주세요.'
                         if chart.category == 'upper' and not incomplete_length else ''))
 
     # 반대 방향도 알려야 한다. 래글런 소매 상의처럼 치수표에 어깨너비가 아예

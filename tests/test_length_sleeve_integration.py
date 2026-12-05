@@ -28,13 +28,13 @@ class TestLengthSleeveIntegration(unittest.TestCase):
                 self.assertEqual(by['sleeve'].garment_cm, chart.sizes[fit.size]['back_sleeve'])
                 self.assertIn(by['sleeve'].label, ['짧은 반팔', '반팔', '긴 반팔', '팔꿈치 덮음'])
 
-    def test_long_sleeve_penalty_added_once_and_length_not_scored(self):
+    def test_long_sleeve_and_length_penalties_are_added_once(self):
         ref = make_length_reference(180, '남')
         chart = SizeChart('긴팔 통합', 'upper', {'M': {'chest': 53, 'shoulder': 44.5,
                           'length': ref.target_cm + 3, 'sleeve': 61.75}})
         rec = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}, ref)
-        # 가슴/어깨 벌점 0, 총장은 라벨만, 소매: 44.5/2+61.75-80=4, 목표 2 -> .3*2
-        self.assertEqual(rec.best.score, 0.6)
+        # 가슴/어깨 벌점 0, 총장 .3*3, 소매: 44.5/2+61.75-80=4, 목표 2 -> .3*2
+        self.assertEqual(rec.best.score, 1.5)
         self.assertEqual(next(d for d in rec.best.dimensions if d.dimension == 'length').label, '롱')
 
     def test_raglan_skips_sleeve_without_blocking_market_length(self):

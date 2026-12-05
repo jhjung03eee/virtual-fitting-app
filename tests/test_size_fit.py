@@ -51,7 +51,7 @@ class TestClassifyEase(unittest.TestCase):
         self.assertEqual(classify_ease('upper', 'chest', 7.0), '루즈')
 
     def test_unknown_dimension(self):
-        self.assertEqual(classify_ease('upper', 'sleeve', 3.0), '기준없음')
+        self.assertEqual(classify_ease('upper', 'cuff', 3.0), '기준없음')
 
 
 class TestEvaluateSize(unittest.TestCase):
@@ -120,8 +120,44 @@ class TestRecommend(unittest.TestCase):
         self.assertNotIn('length', [d.dimension for d in rec.best.dimensions])
         self.assertTrue(any('총장' in n and '레귤러핏' in n for n in rec.notes))
 
+    def test_torso_length_does_not_enable_old_length_scoring(self):
+        """PR22 소매를 통합해도 총장은 시장조사 기준을 전달했을 때만 활성화한다."""
+        body = {'chest': 47.0, 'shoulder': 44.0}
+        old_input = recommend(UPPER, dict(body, length=70.0))
+        current = recommend(UPPER, body)
+        self.assertEqual([(f.size, f.score) for f in old_input.ranked],
+                         [(f.size, f.score) for f in current.ranked])
+        self.assertFalse(any(d.dimension == 'length' for f in old_input.ranked for d in f.dimensions))
+
+    def test_sleeve_short_and_long(self):
+        """F-43: 소매 끝 = 어깨너비 ÷ 2 + 소매길이. 반팔은 팔꿈치 기준 위치만(점수 없음), 긴팔은 손목 기준 판정."""
+        body = {'chest': 47.0, 'shoulder': 44.0, 'sleeve': 80.0, 'sleeve_elbow': 55.0}
+        tee = SizeChart(name='반팔', category='upper', sizes={
+            'S': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 20.0},
+            'M': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 30.0}})
+        rec = recommend(tee, body)
+        sl = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
+        self.assertEqual((sl['S'].ease_cm, sl['S'].label), (-12.0, '반팔'))         # 23 + 20 − 55
+        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (-2.0, '긴 반팔'))
+        self.assertEqual(rec.ranked[0].score, rec.ranked[1].score)                  # 반팔 소매는 점수에 안 들어감
+        self.assertTrue(any('팔꿈치' in n for n in rec.notes))
+        shirt = SizeChart(name='셔츠', category='upper', sizes={
+            'M': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 58.0},
+            'L': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 66.0}})
+        rec = recommend(shirt, body)
+        sl = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
+        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (1.0, '레귤러'))         # 23 + 58 − 80
+        self.assertEqual((sl['L'].ease_cm, sl['L'].label), (9.0, '롱'))
+        self.assertEqual(rec.best.size, 'M')
+        self.assertFalse(any('사용하지 않았습니다' in n for n in recommend(UPPER, body).notes))   # 추정 항목은 안내 안 함
+        uniqlo = SizeChart(name='등중심~소매', category='upper', sizes={
+            'M': {'chest': 52.0, 'shoulder': 43.0, 'back_sleeve': 42.0}})
+        d = next(d for d in recommend(uniqlo, body).best.dimensions if d.dimension == 'sleeve')
+        self.assertEqual((d.garment_cm, d.ease_cm, d.label), (42.0, -13.0, '반팔'))   # 어깨 절반을 또 더하지 않는다
+
     def test_only_size_dimensions_are_used(self):
-        """판정 항목(2026-10-26): 상의 총장·어깨·가슴, 하의 총장·허리. 소매·엉덩이는 치수표에 있어도 안 쓴다."""
+        """판정 항목(2026-10-26): 상의 총장·어깨·가슴, 하의 총장·허리. 엉덩이는 치수표에 있어도 안 쓴다.
+        소매(F-43)는 몸의 팔 길이를 알 때만 판정한다(줄자 입력만 있으면 지금처럼 빠짐)."""
         upper = SizeChart(name='소매 있는 티', category='upper', sizes={
             'M': {'chest': 52.0, 'shoulder': 45.0, 'sleeve': 20.0}})
         dims = [d.dimension for d in recommend(upper, {'chest': 48.0, 'shoulder': 44.0}).best.dimensions]

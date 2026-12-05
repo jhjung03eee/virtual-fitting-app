@@ -1,0 +1,30 @@
+{
+  "version": "market-length-2026-12-05",
+  "source": "시장조사.xlsx / 피팅모델",
+  "source_sha256": "2284860fac4964c97fd6107db0b6605957de813a48be88e40cb8c2076d6c3112",
+  "sample_count": 75,
+  "missing_weight_included": 11,
+  "boundary_method": "Ordered two-threshold search maximizing mean class recall; midpoint between neighboring observations, rounded to 0.1 percentage point",
+  "target_method": "Median of individual garment_length_cm / height_cm within sex and recorded length class",
+  "default_preference": "스탠다드",
+  "sex": {
+    "m": {
+      "sample_counts": {"크롭": 14, "스탠다드": 12, "롱": 12},
+      "height_range_cm": [174, 190],
+      "cutoffs": [0.372, 0.415],
+      "target_ratios": {"크롭": 0.358346709470305, "스탠다드": 0.40274274905422445, "롱": 0.43559718969555036}
+    },
+    "f": {
+      "sample_counts": {"크롭": 10, "스탠다드": 13, "롱": 14},
+      "height_range_cm": [162, 176],
+      "cutoffs": [0.337, 0.393],
+      "target_ratios": {"크롭": 0.30557266009852217, "스탠다드": 0.3630952380952381, "롱": 0.423297827903091}
+    }
+  },
+  "checks": {
+    "same_data_label_matches": [73, 75],
+    "leave_product_out_label_matches": [72, 75],
+    "separate_purchase_review_label_matches": [8, 10]
+  },
+  "limitations": "Convenience sample of mixed upper garments and market labels; not a validated physical hem-position or fit-probability model. Weight and age are not used. Score weight 0.3 is an existing application setting, not estimated from this survey."
+}

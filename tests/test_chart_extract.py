@@ -60,6 +60,11 @@ class TestNormalizeLabel(unittest.TestCase):
 
 
 class TestSizeNames(unittest.TestCase):
+    def test_back_sleeve_keeps_distinct_measurement_origin(self):
+        for label in ['등중심~소매', '화장', '목뒤~소매']:
+            self.assertEqual(normalize_label(label), 'back_sleeve')
+        self.assertEqual(normalize_label('소매길이'), 'sleeve')
+
     def test_aliases(self):
         self.assertEqual(normalize_size_name('small'), 'S')
         self.assertEqual(normalize_size_name(' m '), 'M')

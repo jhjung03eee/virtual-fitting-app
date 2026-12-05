@@ -640,8 +640,8 @@ def switch_measure_mode(mode):
     """알아요/몰라요에 맞는 칸만 보이고, 숨기는 쪽 값은 비운다 (숨은 값이 추천에 섞이지 않게)."""
     known = mode == MEASURE_MODES[1]
     est = gr.update(value=None) if known else gr.update()        # 몸무게, 나이 (알아요면 비움). 키·성별은 공통 칸
-    tape = gr.update() if known else gr.update(value=None)       # 어깨, 가슴, 허리 (몰라요면 비움)
-    return gr.update(visible=not known), gr.update(visible=known), est, est, tape, tape, tape
+    tape = gr.update() if known else gr.update(value=None)       # 어깨, 가슴, 허리, 총장 (몰라요면 비움)
+    return gr.update(visible=not known), gr.update(visible=known), est, est, tape, tape, tape, tape
 
 
 SIZE_PLACEHOLDER = ('<div class="fc-size"><p class="fc-eyebrow">Size</p>'
@@ -690,12 +690,6 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
             with gr.Row():
                 height_in = gr.Number(value=None, label='키 (cm)', placeholder='예: 172')
                 sex_in = gr.Radio(choices=['남', '여'], value=None, label='성별')
-            # 2026-12-05: 총장은 몸에서 재기 어려워, 평소 잘 맞는 상의의 총장을 그대로 받는다 (두 모드 공통)
-            length_in = gr.Number(value=None, label='평소 잘 맞는 상의 총장 (cm, 선택)',
-                                  placeholder='예: 70')
-            gr.HTML('<p class="fc-help">잘 맞는 티셔츠를 눕혀 어깨 맨 위(목 옆)에서 밑단까지 잰 길이예요. '
-                    '넣으면 그 길이와 비교하고, 비우면 키에 맞는 스탠다드 기장과 비교해요. 상의에만 써요.</p>',
-                    padding=False)
             # 상자 안 키 칸은 '키' 하나로 합쳤다. 기존 처리 함수의 인자를 그대로 쓰려고 빈 칸으로 남겨 둔다
             unknown_height_in = gr.Number(value=None, visible=False)
             with gr.Group(visible=True, elem_classes='fc-modebox') as unknown_box:
@@ -710,8 +704,12 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                     shoulder_in = gr.Number(value=None, label='어깨너비 (cm)', placeholder='어깨 끝에서 끝까지')
                     chest_in = gr.Number(value=None, label='가슴둘레 (cm)', placeholder='가장 두꺼운 곳 한 바퀴')
                     waist_in = gr.Number(value=None, label='허리둘레 (cm)', placeholder='배꼽 높이 한 바퀴')
+                    # 2026-12-05: 총장은 몸에서 재기 어려워 잘 맞는 상의의 총장을 받는다 (알아요 모드만)
+                    length_in = gr.Number(value=None, label='총장 (cm)', placeholder='잘 맞는 상의 총장')
                 gr.HTML('<p class="fc-help">아는 것만 넣어도 돼요. 둘레로 넣으면 치수표의 단면과 자동으로 맞춰요 '
-                        '(가슴둘레 96 → 단면 48). 빈 칸은 성별과 몸무게가 있으면 추정으로 채워요.</p>', padding=False)
+                        '(가슴둘레 96 → 단면 48). 빈 칸은 성별과 몸무게가 있으면 추정으로 채워요. '
+                        '총장은 잘 맞는 상의를 눕혀 어깨 맨 위(목 옆)에서 밑단까지 잰 길이예요. '
+                        '비우면 키에 맞는 스탠다드 기장과 비교해요.</p>', padding=False)
 
             _initial = list_charts('upper')
             chart_in = gr.Dropdown(choices=_initial, value=(_initial or [None])[0],
@@ -767,7 +765,8 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     garment_photo_in.change(fn=garment_status, inputs=[garment_in, garment_photo_in],
                             outputs=[garment_status_out, sec2_out], **quiet)
     mode_in.change(fn=switch_measure_mode, inputs=[mode_in],
-                   outputs=[unknown_box, known_box, weight_in, age_in, shoulder_in, chest_in, waist_in], **quiet)
+                   outputs=[unknown_box, known_box, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in],
+                   **quiet)
     next_measure_btn.click(fn=go_measure, inputs=None, outputs=[steps], **quiet)
 
     run_btn.click(fn=go_result, inputs=None, outputs=[steps], **quiet)

@@ -9,6 +9,37 @@ from size_fit import SizeChart, recommend
 from size_unknown import Prediction, _simulate, recommend_unknown
 
 
+class TestUserLength(unittest.TestCase):
+    """평소 잘 맞는 상의 총장을 직접 넣으면 그 값이 목표가 된다 (2026-12-05)."""
+
+    CHART = SizeChart('내 옷 총장', 'upper', {'S': {'chest': 53, 'length': 66},
+                                           'M': {'chest': 53, 'length': 70},
+                                           'L': {'chest': 53, 'length': 74}})
+
+    def test_user_length_replaces_market_target(self):
+        ref = make_length_reference(180, '남', user_length_cm=74)
+        self.assertEqual(ref.target_cm, 74)
+        self.assertEqual(recommend(self.CHART, {'chest': 48}, ref).best.size, 'L')
+        self.assertEqual(recommend(self.CHART, {'chest': 48},
+                                   make_length_reference(180, '남', user_length_cm=66)).best.size, 'S')
+
+    def test_user_length_without_height_uses_relative_labels(self):
+        ref = make_length_reference(None, None, user_length_cm=70)
+        rec = recommend(self.CHART, {'chest': 48}, ref)
+        self.assertEqual(rec.best.size, 'M')
+        labels = {f.size: next(d.label for d in f.dimensions if d.dimension == 'length') for f in rec.ranked}
+        self.assertEqual(labels, {'S': '짧음', 'M': '비슷', 'L': '김'})
+
+    def test_user_length_flows_through_estimate(self):
+        result = recommend_unknown(self.CHART, '남', 180, 70, samples=50, user_length_cm=74)
+        self.assertEqual(result.prediction.length_reference.target_cm, 74)
+
+    def test_user_length_range(self):
+        for bad in (30, 120, float('nan')):
+            with self.assertRaises(ValueError):
+                make_length_reference(180, '남', user_length_cm=bad)
+
+
 class TestMarketLength(unittest.TestCase):
     def test_calibration_counts_and_boundary_inclusion(self):
         self.assertEqual(sum(sum(s['sample_counts'].values()) for s in LENGTH_RULES['sex'].values()), 75)

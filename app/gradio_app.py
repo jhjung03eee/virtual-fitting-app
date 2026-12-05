@@ -157,7 +157,8 @@ def _recommend(chart_file, height, shoulder, chest, waist, sex=None,
 # 여유분 판정(size_fit.FIT_BANDS 라벨) → 표의 색 점
 FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': 'mute', '오버핏': 'mute',
             '크롭': 'mute', '스탠다드': 'ok',
-            '롱': 'mute'}
+            '롱': 'mute', '짧음': 'warn', '아주 롱': 'mute',
+            '짧은 반팔': 'mute', '반팔': 'ok', '긴 반팔': 'ok', '팔꿈치 덮음': 'mute'}
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
@@ -424,6 +425,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'
         + ('. 총장에 표시한 값은 옷 총장 − 선택한 기장의 목표 총장 (cm). +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
+        + ('. 소매는 목 뒤 기준으로 비교한 차이이며, 긴팔은 손목·반팔은 팔꿈치 기준 (cm)' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
     )

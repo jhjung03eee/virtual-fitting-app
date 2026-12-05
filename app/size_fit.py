@@ -4,7 +4,7 @@
 어떤 사이즈가 어떤 핏이 되는지 판정한다.
 
 **용어**: 한국 쇼핑몰 치수표는 대부분 '단면'(flat, 눕혀서 잰 폭)으로 표기한다.
-가슴단면 50cm 는 가슴둘레 100cm 에 대응한다. 폭은 단면, 총장은 길이 cm로 계산한다.
+가슴단면 50cm 는 가슴둘레 100cm 에 대응한다. 폭은 단면, 총장·소매는 길이 cm로 계산한다.
 
 측정 정확도의 한계는 body_measure 쪽에 있고, 이 모듈은 순수 계산이라
 mediapipe 없이도 동작한다(테스트 가능).
@@ -34,6 +34,13 @@ FIT_BANDS = {
             (1.5, 4.0, '루즈'),
             (4.0, 99.0, '오버핏'),
         ],
+        # PR22: 옷 목 뒤~소매 끝 − 신체 목 뒤~손목. 반팔은 팔꿈치 기준으로 따로 본다.
+        'sleeve': [
+            (-99.0, -3.0, '짧음'),
+            (-3.0, 5.0, '레귤러'),
+            (5.0, 10.0, '롱'),
+            (10.0, 99.0, '아주 롱'),
+        ],
     },
     'lower': {
         'waist': [
@@ -45,13 +52,22 @@ FIT_BANDS = {
     },
 }
 
-# 사이즈 판정에 쓰는 항목 (2026-10-26 결정). 치수표에 소매·엉덩이·허벅지·밑위가 있어도 쓰지 않는다.
+# 사이즈 판정 항목. 엉덩이·허벅지·밑위는 제외한다.
 # 상의 총장은 키·성별·기장 선호의 시장조사 기준으로 판정하고 중요도 0.3을 합산한다.
 # 하의 총장은 점수에서 제외하고 치수표 값만 보여 준다.
+# 소매는 PR22 방식: 반팔은 팔꿈치 대비 표시만, 긴팔은 손목 대비 +2cm 목표로 점수에 반영한다.
 SIZE_DIMENSIONS = {
-    'upper': ('length', 'shoulder', 'chest'),
+    'upper': ('length', 'shoulder', 'chest', 'sleeve'),
     'lower': ('length', 'waist'),
 }
+SLEEVE_SHORT_BANDS = [
+    (-99.0, -18.0, '짧은 반팔'),
+    (-18.0, -7.0, '반팔'),
+    (-7.0, 1.0, '긴 반팔'),
+    (1.0, 99.0, '팔꿈치 덮음'),
+]
+# 직접 측정 입력 없이 회귀로만 사용하는 소매 항목과 총장 표시용 보조 값.
+ESTIMATED_BODY_KEYS = ('length', 'sleeve', 'sleeve_elbow')
 
 # 추천 점수를 매길 때 어떤 항목을 얼마나 중요하게 볼지.
 # 상의는 가슴이 맞아야 입을 수 있고 어깨는 어느 정도 여유가 허용된다.
@@ -60,11 +76,12 @@ DIMENSION_WEIGHT = {
     'shoulder': 0.6,
     'waist': 1.0,
     'length': 0.3,
+    'sleeve': 0.3,
 }
 
 # '가장 좋은 핏'으로 볼 여유분 목표치 (단면 cm). 점수는 이 값과의 거리로 계산한다.
 IDEAL_EASE = {
-    'upper': {'chest': 5.0, 'shoulder': 0.5, 'length': 0.0},
+    'upper': {'chest': 5.0, 'shoulder': 0.5, 'length': 0.0, 'sleeve': 2.0},
     'lower': {'waist': 3.0, 'length': 0.0},
 }
 
@@ -72,13 +89,16 @@ IDEAL_EASE = {
 def size_dimensions(chart) -> List[str]:
     """이 치수표에서 사이즈 판정에 쓰는 항목 (SIZE_DIMENSIONS ∩ 치수표 항목)."""
     used = SIZE_DIMENSIONS.get(chart.category, ())
-    return [d for d in chart.dimensions() if d in used]
+    dims = [d for d in chart.dimensions() if d in used]
+    if 'back_sleeve' in chart.dimensions() and 'sleeve' in used and 'sleeve' not in dims:
+        dims.append('sleeve')
+    return dims
 
 # 사용자에게 보여줄 때 쓰는 항목 이름. 안내 문구에 'length'라고 적히면
 # 무슨 항목인지 알 수 없다.
 DIMENSION_KO = {
     'chest': '가슴단면', 'shoulder': '어깨너비', 'waist': '허리단면',
-    'hip': '엉덩이단면', 'length': '총장', 'sleeve': '소매길이',
+    'hip': '엉덩이단면', 'length': '총장', 'sleeve': '소매길이', 'back_sleeve': '등중심~소매',
     'cuff': '소매부리단면', 'armhole': '암홀', 'hem': '밑단단면',
     'thigh': '허벅지단면', 'rise': '밑위',
 }
@@ -176,7 +196,11 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
     wearable = True
 
     used = SIZE_DIMENSIONS.get(chart.category, ())
-    for dimension, garment_cm in sorted(row.items()):
+    items = dict(row)
+    back_sleeve = items.pop('back_sleeve', None)
+    if back_sleeve is not None:
+        items['sleeve'] = back_sleeve  # 화장은 이미 목 뒤부터 잰 값이므로 어깨 절반을 더하지 않는다.
+    for dimension, garment_cm in sorted(items.items()):
         if dimension == 'length':
             if chart.category != 'upper' or length_reference is None:
                 continue
@@ -188,11 +212,23 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             continue
         if dimension not in used or dimension not in body_cm:
             continue  # 판정 항목이 아니거나 몸 치수를 모르는 항목은 뺀다
-        ease = garment_cm - body_cm[dimension]
+        body = body_cm[dimension]
+        if dimension == 'sleeve':
+            if back_sleeve is None:
+                if row.get('shoulder') is None:
+                    continue  # 래글런 등 어깨너비를 모르면 소매 기준점을 변환할 수 없다.
+                garment_cm = row['shoulder'] / 2 + garment_cm
+            elbow = body_cm.get('sleeve_elbow')
+            if elbow is not None and garment_cm < (elbow + body) / 2:
+                ease = garment_cm - elbow
+                dims.append(DimensionFit('sleeve', garment_cm, elbow, round(ease, 1),
+                                         next(label for low, high, label in SLEEVE_SHORT_BANDS if low <= ease < high)))
+                continue  # 반팔 소매는 안내만 하고 추천 점수에는 넣지 않는다.
+        ease = garment_cm - body
         dims.append(DimensionFit(
             dimension=dimension,
             garment_cm=garment_cm,
-            body_cm=body_cm[dimension],
+            body_cm=body,
             ease_cm=round(ease, 1),
             label=classify_ease(chart.category, dimension, ease),
         ))
@@ -230,7 +266,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             f"치수표 항목: {', '.join(ko(d) for d in dims)} / 몸 치수 항목: {', '.join(ko(d) for d in sorted(body_cm))}"
         ])
 
-    missing = [d for d in dims if d not in body_cm and d != 'length']
+    missing = [d for d in dims if d not in body_cm and d not in ESTIMATED_BODY_KEYS]
     if missing:
         notes.append(
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
@@ -250,7 +286,10 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
     # 반대 방향도 알려야 한다. 래글런 소매 상의처럼 치수표에 어깨너비가 아예
     # 없는 경우가 있는데, 사용자가 입력한 값이 조용히 버려지면
     # 왜 반영이 안 됐는지 알 수 없다.
-    unused = [d for d in sorted(body_cm) if d not in dims]
+    unused = [d for d in sorted(body_cm) if d not in dims and d not in ESTIMATED_BODY_KEYS]
+    if 'sleeve' in dims and 'sleeve' in body_cm:
+        notes.append('소매는 목 뒤~소매 끝(어깨너비 ÷ 2 + 소매길이, 또는 등중심~소매)과 '
+                     '목 뒤~손목을 비교한 참고값입니다. 반팔은 팔꿈치 기준으로 표시하며 점수에는 넣지 않습니다.')
     if unused:
         notes.append(
             f"이 치수표에 없거나 사이즈 판정에 쓰지 않는 항목이라 사용하지 않았습니다: "

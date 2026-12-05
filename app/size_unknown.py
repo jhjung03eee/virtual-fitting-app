@@ -43,12 +43,17 @@ MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 # BodyProfile 필드 → 회귀식 부위. 상의는 어깨·가슴, 하의는 허리 (size_fit.SIZE_DIMENSIONS 와 같은 범위)
 PREDICT = {
-    'upper': {'shoulder_cm': 'shoulder', 'chest_circumference_cm': 'chest'},
+    'upper': {'shoulder_cm': 'shoulder', 'chest_circumference_cm': 'chest',
+              'reach_wrist_cm': 'sleeve', 'reach_elbow_cm': 'sleeve_elbow'},
     'lower': {'waist_circumference_cm': 'waist'},
 }
+# 소매 기준 길이는 회귀로 추정한다. 가슴·어깨를 직접 입력했으면 기존 실측 모드를 유지한다.
+# 총장은 별도 시장조사 기준으로 계산하므로 몸통길이 회귀는 활성 경로에서 제외한다.
+ESTIMATE_ONLY = ('reach_wrist_cm', 'reach_elbow_cm')
 # 둘레는 치수표 단면과 비교할 때 ÷2 (body_profile.BodyProfile.to_chart_dimensions 와 같은 규칙)
 TO_CHART = {'shoulder_cm': ('shoulder', False), 'chest_circumference_cm': ('chest', True),
-            'waist_circumference_cm': ('waist', True)}
+            'waist_circumference_cm': ('waist', True),
+            'reach_wrist_cm': ('sleeve', False), 'reach_elbow_cm': ('sleeve_elbow', False)}
 SEX = {'남': 'm', '남자': 'm', 'm': 'm', 'male': 'm', '여': 'f', '여자': 'f', 'f': 'f', 'female': 'f'}
 CONFIDENT = 0.6
 DEFAULT_SAMPLES = 2000
@@ -136,7 +141,9 @@ def _main_garment_cm(fit) -> Optional[float]:
     return d.garment_cm if d is not None else None
 
 
-LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레', 'waist_circumference_cm': '허리둘레'}
+LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레', 'waist_circumference_cm': '허리둘레',
+         'reach_wrist_cm': '목 뒤~손목',
+         'reach_elbow_cm': '목 뒤~팔꿈치'}
 
 
 def predict(category: str, sex: str, height_cm: float, weight_kg: float,
@@ -261,7 +268,7 @@ def size_input_mode(category: str, sex, height_cm, weight_kg, measured: Dict[str
     """
     needed = PREDICT.get(category)
     filled = {k for k, v in measured.items() if v not in (None, '', 0)}
-    if needed is None or set(needed) <= filled:
+    if needed is None or set(needed) - set(ESTIMATE_ONLY) <= filled:
         return 'measured'
     if sex and height_cm not in (None, '', 0) and weight_kg not in (None, '', 0):
         return 'estimate'

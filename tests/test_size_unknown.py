@@ -28,7 +28,7 @@ class TestSizeUnknown(unittest.TestCase):
     def test_model_file_has_both_sexes_and_parts(self):
         m = su.load_model()
         for sx in ('m', 'f'):
-            self.assertEqual(set(m['sex'][sx]['parts']), {'shoulder', 'chest', 'waist'})
+            self.assertEqual(set(m['sex'][sx]['parts']), {'shoulder', 'chest', 'waist', 'length', 'sleeve', 'sleeve_elbow'})
             self.assertIn('shoulder|chest', m['sex'][sx]['resid_corr'])
 
     def test_prediction_is_plausible(self):
@@ -60,9 +60,11 @@ class TestSizeUnknown(unittest.TestCase):
         for chart in charts():
             if chart.category != 'upper':
                 continue
-            measured = {'shoulder_cm': 44, 'chest_circumference_cm': 96}
+            measured = {'shoulder_cm': 44, 'chest_circumference_cm': 96,
+                        'reach_wrist_cm': 80, 'reach_elbow_cm': 55}
             r = su.recommend_unknown(chart, '남', 175, 70, measured=measured, samples=50)
-            plain = recommend(chart, {'shoulder': 44.0, 'chest': 48.0}, make_length_reference(175, '남'))
+            plain = recommend(chart, {'shoulder': 44.0, 'chest': 48.0, 'sleeve': 80.0, 'sleeve_elbow': 55.0},
+                              make_length_reference(175, '남'))
             self.assertEqual(r.recommendation.best.size, plain.best.size)
             self.assertEqual(r.probabilities[plain.best.size], 1.0)
 
@@ -71,6 +73,8 @@ class TestSizeUnknown(unittest.TestCase):
         b = su.predict('upper', '남', 180, 90, age=60)
         self.assertEqual(a.length_reference, b.length_reference)
         self.assertNotIn('length', a.sd)
+        self.assertNotIn('torso_length_cm', a.profile)
+        self.assertIn('reach_wrist_cm', a.sd)
         self.assertNotEqual(a.length_reference, su.predict('upper', '남', 180, 70, length_preference='롱').length_reference)
         self.assertIsNone(su.predict('lower', '남', 180, 70).length_reference)
 
@@ -78,7 +82,7 @@ class TestSizeUnknown(unittest.TestCase):
         """F-40: 나이 식은 기존 키·몸무게 식 옆에 덧붙인다(기존 식은 그대로)."""
         m = su.load_model()
         for sx in ('m', 'f'):
-            self.assertEqual(set(m['sex'][sx]['parts_age']), {'shoulder', 'chest', 'waist'})
+            self.assertEqual(set(m['sex'][sx]['parts_age']), {'shoulder', 'chest', 'waist', 'length', 'sleeve', 'sleeve_elbow'})
             self.assertIn('d_age', m['sex'][sx]['parts_age']['waist'])
             lo, hi = m['sex'][sx]['age_range']
             self.assertTrue(lo <= 25 <= hi)

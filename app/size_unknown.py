@@ -148,7 +148,8 @@ LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레'
 
 def predict(category: str, sex: str, height_cm: float, weight_kg: float,
             measured: Optional[Dict[str, float]] = None, model: Optional[dict] = None,
-            age: Optional[float] = None, length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> Prediction:
+            age: Optional[float] = None, length_preference: str = DEFAULT_LENGTH_PREFERENCE,
+            user_length_cm: Optional[float] = None) -> Prediction:
     """키·몸무게(·나이)로 몸 치수를 예측한다. measured 에 줄자로 잰 값이 있으면 그 항목은 예측하지 않는다.
 
     age 를 주면 나이를 더한 식(`parts_age`, F-40)을 쓴다. 비우면 키·몸무게 식(`parts`) 그대로.
@@ -192,7 +193,7 @@ def predict(category: str, sex: str, height_cm: float, weight_kg: float,
     seed = round(h * 10) * 100003 + round(w * 10) * 31 + (7 if sx == 'm' else 13) + (round(age) * 1009 if use_age else 0)
     if use_age:
         sources.append(f'나이 {age:g}세 반영')
-    reference = make_length_reference(h, sx, length_preference) if category == 'upper' else None
+    reference = make_length_reference(h, sx, length_preference, user_length_cm) if category == 'upper' else None
     return Prediction(profile, sd, corr, sources, seed, reference)
 
 
@@ -278,10 +279,11 @@ def size_input_mode(category: str, sex, height_cm, weight_kg, measured: Dict[str
 def recommend_unknown(chart: SizeChart, sex: str, height_cm: float, weight_kg: float,
                       measured: Optional[Dict[str, float]] = None, samples: int = DEFAULT_SAMPLES,
                       model: Optional[dict] = None, age: Optional[float] = None,
-                      length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> UnknownRecommendation:
+                      length_preference: str = DEFAULT_LENGTH_PREFERENCE,
+                      user_length_cm: Optional[float] = None) -> UnknownRecommendation:
     """치수를 모를 때의 추천. 결과의 recommendation 은 size_fit.Recommendation 이라 기존 화면 코드로 그릴 수 있다."""
     pred = predict(chart.category, sex, height_cm, weight_kg, measured, model, age=age,
-                   length_preference=length_preference)
+                   length_preference=length_preference, user_length_cm=user_length_cm)
     point = recommend(chart, to_chart_body(pred.profile), pred.length_reference)
     probs, chances = _simulate(chart, pred, samples)
     point_best = point.best.size if point.best else None

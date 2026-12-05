@@ -271,13 +271,19 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
         notes.append(
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
         )
-    if 'length' in usable and length_reference is not None:
+    if 'length' in usable and length_reference is not None and length_reference.user_target_cm is not None:
+        notes.append(f'총장 목표: 직접 입력한 평소 상의 총장 {length_reference.target_cm:g}cm. '
+                     '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다.'
+                     + (' 표의 크롭·스탠다드·롱은 키 대비 실제 옷 총장의 분류입니다.'
+                        if length_reference.height_cm is not None else ''))
+    elif 'length' in usable and length_reference is not None:
         notes.append(f'총장 목표: {length_reference.preference} {length_reference.target_cm:.1f}cm '
                      f'(키 {length_reference.height_cm:g}cm · 시장조사 기준). '
                      '총장에 표시한 값은 옷 총장 − 목표 총장으로, +는 목표보다 길고 −는 짧습니다. '
                      '표의 크롭·스탠다드·롱은 키 대비 실제 옷 총장의 분류입니다.')
         notes.append(f'총장은 시장조사 {LENGTH_RULES["sample_count"]}건에서 도출한 초기 기준이며 '
-                     '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다.')
+                     '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다. '
+                     '평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')
     elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준). '
                      + ('총장 비교를 원하면 키와 성별을 입력해 주세요.'

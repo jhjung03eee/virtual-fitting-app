@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from size_fit import HARD_LIMIT_DIMENSIONS, Recommendation, SizeChart, recommend
+from length_fit import DEFAULT_LENGTH_PREFERENCE, LengthReference, make_length_reference
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           'data', 'body_models', 'sizekorea8_2020.json')
@@ -76,6 +77,7 @@ class Prediction:
     corr: Dict[str, float]               # '필드a|필드b' → 상관
     sources: List[str] = field(default_factory=list)   # 화면 안내용 ('가슴둘레 96.1cm 예측(평균 오차 2.4cm)')
     seed: int = 1
+    length_reference: Optional[LengthReference] = None  # 입력 키에서 정하며 회귀 잔차로 흔들지 않는다.
 
 
 @dataclass
@@ -139,7 +141,7 @@ LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레'
 
 def predict(category: str, sex: str, height_cm: float, weight_kg: float,
             measured: Optional[Dict[str, float]] = None, model: Optional[dict] = None,
-            age: Optional[float] = None) -> Prediction:
+            age: Optional[float] = None, length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> Prediction:
     """키·몸무게(·나이)로 몸 치수를 예측한다. measured 에 줄자로 잰 값이 있으면 그 항목은 예측하지 않는다.
 
     age 를 주면 나이를 더한 식(`parts_age`, F-40)을 쓴다. 비우면 키·몸무게 식(`parts`) 그대로.
@@ -183,7 +185,8 @@ def predict(category: str, sex: str, height_cm: float, weight_kg: float,
     seed = round(h * 10) * 100003 + round(w * 10) * 31 + (7 if sx == 'm' else 13) + (round(age) * 1009 if use_age else 0)
     if use_age:
         sources.append(f'나이 {age:g}세 반영')
-    return Prediction(profile, sd, corr, sources, seed)
+    reference = make_length_reference(h, sx, length_preference) if category == 'upper' else None
+    return Prediction(profile, sd, corr, sources, seed, reference)
 
 
 def to_chart_body(profile: Dict[str, float]) -> Dict[str, float]:
@@ -235,7 +238,7 @@ def _simulate(chart: SizeChart, pred: Prediction, samples: int = DEFAULT_SAMPLES
         p = dict(pred.profile)
         for i, f in enumerate(fields):
             p[f] = pred.profile[f] + sum(L[i][j] * z[j] for j in range(i + 1))
-        rec = recommend(chart, to_chart_body(p))
+        rec = recommend(chart, to_chart_body(p), pred.length_reference)
         if rec.best is not None:
             counts[rec.best.size] += 1
             used += 1
@@ -267,10 +270,12 @@ def size_input_mode(category: str, sex, height_cm, weight_kg, measured: Dict[str
 
 def recommend_unknown(chart: SizeChart, sex: str, height_cm: float, weight_kg: float,
                       measured: Optional[Dict[str, float]] = None, samples: int = DEFAULT_SAMPLES,
-                      model: Optional[dict] = None, age: Optional[float] = None) -> UnknownRecommendation:
+                      model: Optional[dict] = None, age: Optional[float] = None,
+                      length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> UnknownRecommendation:
     """치수를 모를 때의 추천. 결과의 recommendation 은 size_fit.Recommendation 이라 기존 화면 코드로 그릴 수 있다."""
-    pred = predict(chart.category, sex, height_cm, weight_kg, measured, model, age=age)
-    point = recommend(chart, to_chart_body(pred.profile))
+    pred = predict(chart.category, sex, height_cm, weight_kg, measured, model, age=age,
+                   length_preference=length_preference)
+    point = recommend(chart, to_chart_body(pred.profile), pred.length_reference)
     probs, chances = _simulate(chart, pred, samples)
     point_best = point.best.size if point.best else None
     if point.best is not None and any(probs.values()):

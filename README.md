@@ -8,6 +8,7 @@
 > - 전체 진행 현황·실험 결과·판단 근거: **[docs/PLAN.md](docs/PLAN.md)**
 > - 팀원 각자 모델 하나씩 조사·실험하는 규약: **[docs/MODEL_STUDY.md](docs/MODEL_STUDY.md)**
 > - 환경 함정 모음: **[docs/ENVIRONMENT.md](docs/ENVIRONMENT.md)**
+> - 시장조사 기반 상의 총장 분류·선호 기장·점수와 집계 데이터: **[docs/LENGTH_FIT_REFERENCE.md](docs/LENGTH_FIT_REFERENCE.md)**
 
 ## 팀원용 빠른 시작 — 데모 보기
 

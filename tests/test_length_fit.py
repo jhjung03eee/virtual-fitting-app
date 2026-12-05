@@ -26,31 +26,26 @@ class TestMarketLength(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make_length_reference(h, sx, pref)
 
-    def test_preference_changes_target_not_actual_length_label(self):
-        refs = [make_length_reference(180, '남', p) for p in ('크롭', '스탠다드', '롱')]
+    def test_length_is_labeled_per_size_but_not_scored(self):
+        """기장은 취향이라 점수에 넣지 않는다 (2026-12-05). 사이즈마다 크롭·스탠다드·롱 라벨만 붙인다."""
+        ref = make_length_reference(180, '남')
         chart = SizeChart('총장 비교', 'upper', {'S': {'chest': 53, 'length': 65},
                                              'M': {'chest': 53, 'length': 72.5},
                                              'L': {'chest': 53, 'length': 78.4}})
-        for ref, size in zip(refs, ['S', 'M', 'L']):
-            rec = recommend(chart, {'chest': 48}, ref)
-            self.assertEqual(rec.best.size, size)
-            self.assertEqual([next(d.label for d in f.dimensions if d.dimension == 'length')
-                              for f in sorted(rec.ranked, key=lambda f: f.size)],
-                             ['롱', '스탠다드', '크롭'])  # L, M, S 문자 순
-            margin = chart.sizes[size]['length'] - ref.target_cm
-            self.assertAlmostEqual(rec.best.score, round(abs(margin) * .3, 2))
+        rec = recommend(chart, {'chest': 48}, ref)
+        self.assertEqual([next(d.label for d in f.dimensions if d.dimension == 'length')
+                          for f in sorted(rec.ranked, key=lambda f: f.size)],
+                         ['롱', '스탠다드', '크롭'])  # L, M, S 문자 순
+        self.assertEqual({f.score for f in rec.ranked}, {0.0})  # 가슴이 같으면 총장으로 순위가 갈리지 않는다
 
-    def test_monte_carlo_uses_same_fixed_length_reference(self):
-        ref = make_length_reference(180, '남', '롱')
-        chart = SizeChart('분포 비교', 'upper', {'S': {'chest': 53, 'length': 65},
+    def test_monte_carlo_ignores_length(self):
+        ref = make_length_reference(180, '남')
+        chart = SizeChart('분포 비교', 'upper', {'S': {'chest': 50, 'length': 65},
                                              'L': {'chest': 53, 'length': 78.4}})
-        pred = Prediction({'chest_circumference_cm': 96}, {'chest_circumference_cm': 1}, {},
-                          seed=42, length_reference=ref)
-        self.assertEqual(_simulate(chart, pred, 100)[0], {'S': 0, 'L': 1})
-        result = recommend_unknown(chart, '남', 180, 70, measured={'chest_circumference_cm': 96,
-                                   'shoulder_cm': 44}, samples=50, length_preference='롱')
-        self.assertEqual(result.point_best, 'L')
-        self.assertEqual(result.recommendation.best.size, 'L')
+        with_ref = Prediction({'chest_circumference_cm': 92}, {'chest_circumference_cm': 1}, {},
+                              seed=42, length_reference=ref)
+        without = Prediction({'chest_circumference_cm': 92}, {'chest_circumference_cm': 1}, {}, seed=42)
+        self.assertEqual(_simulate(chart, with_ref, 100)[0], _simulate(chart, without, 100)[0])
 
     def test_length_never_overrides_undersize_guard(self):
         ref = make_length_reference(180, '남')

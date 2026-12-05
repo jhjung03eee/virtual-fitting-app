@@ -53,7 +53,7 @@ from mobile_capture import MobileCaptureUI
 from photo_check import check_photo, inspect_photo
 from restore_original import restore_original
 from size_fit import FIT_BANDS, SizeChart, ko, recommend
-from length_fit import DEFAULT_LENGTH_PREFERENCE, LENGTH_PREFERENCES, make_length_reference
+from length_fit import DEFAULT_LENGTH_PREFERENCE, make_length_reference
 from size_preview import PreviewError, make_previews
 from size_unknown import CONFIDENT, recommend_unknown, size_input_mode
 from ui_style import HEADER_HTML, STYLE, section
@@ -159,6 +159,13 @@ FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': '
             '크롭': 'mute', '스탠다드': 'ok',
             '롱': 'mute', '짧음': 'warn', '아주 롱': 'mute',
             '짧은 반팔': 'mute', '반팔': 'ok', '긴 반팔': 'ok', '팔꿈치 덮음': 'mute'}
+
+
+def _cell_value(d) -> str:
+    """표 칸의 숫자. 총장은 여유분이 아니라 옷 총장(cm) 그대로, 나머지는 여유분(±cm)."""
+    return f'{d.garment_cm:g}' if d.dimension == 'length' else f'{d.ease_cm:+.1f}'
+
+
 # 핏 스케일에 쓰는 주 부위 (상의 가슴, 하의 허리)
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
@@ -227,7 +234,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
     for size in chart.sizes:
         fit = by_size[size]
         cells = ''.join(
-            f'<td>{d.ease_cm:+.1f}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
+            f'<td>{_cell_value(d)}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
             f'{html.escape(d.label)}</span></td>' for d in fit.dimensions)
         if has_length:
             length = chart.sizes[size].get('length')
@@ -245,7 +252,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음.'
-        + (' 총장: 옷 총장 − 선택한 기장의 목표 총장 (cm). +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
+        + (' 총장: 옷 총장 (cm)과, 키에 비해 크롭·스탠다드·롱 중 어떤 기장으로 입혀지는지.' if 'length' in dims else '')
         + '</p>'
         f'<ul class="fc-size__notes">{notes}</ul></div>'
     )
@@ -388,7 +395,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     rows = []
     for size in chart.sizes:
         cells = ''.join(
-            f'<td>{d.ease_cm:+.1f}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
+            f'<td>{_cell_value(d)}<span class="fc-tone tone-{FIT_TONE.get(d.label, "mute")}">'
             f'{html.escape(d.label)}</span></td>' for d in by_size[size].dimensions)
         if has_length:
             length = chart.sizes[size].get('length')
@@ -424,7 +431,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'
-        + ('. 총장에 표시한 값은 옷 총장 − 선택한 기장의 목표 총장 (cm). +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
+        + ('. 총장은 옷 총장 (cm)과, 키에 비해 크롭·스탠다드·롱 중 어떤 기장으로 입혀지는지' if 'length' in dims else '')
         + ('. 소매는 목 뒤 기준으로 비교한 차이이며, 긴팔은 손목·반팔은 팔꿈치 기준 (cm)' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
@@ -690,10 +697,6 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
             with gr.Row():
                 height_in = gr.Number(value=None, label='키 (cm)', placeholder='예: 172')
                 sex_in = gr.Radio(choices=['남', '여'], value=None, label='성별')
-            length_preference_in = gr.Radio(choices=list(LENGTH_PREFERENCES), value=DEFAULT_LENGTH_PREFERENCE,
-                                            label='원하는 상의 기장')
-            gr.HTML('<p class="fc-help">키와 성별로 원하는 기장의 목표 총장을 계산해요. '
-                    '총장은 목표보다 길면 +, 짧으면 −로 표시해요. 하의에는 적용하지 않아요.</p>', padding=False)
             # 상자 안 키 칸은 '키' 하나로 합쳤다. 기존 처리 함수의 인자를 그대로 쓰려고 빈 칸으로 남겨 둔다
             unknown_height_in = gr.Number(value=None, visible=False)
             with gr.Group(visible=True, elem_classes='fc-modebox') as unknown_box:
@@ -772,15 +775,13 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     run_btn.click(
         fn=run,
         inputs=[person_in, garment_in, cloth_in, garment_photo_in,
-                chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in,
-                length_preference_in],
+                chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in],
         outputs=[result_out, size_out, info_out, sec3_out, sec4_out], **quiet,
     )
     size_btn.click(fn=go_result, inputs=None, outputs=[steps], **quiet)
     size_btn.click(
         fn=size_only,
-        inputs=[chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in,
-                length_preference_in],
+        inputs=[chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in],
         outputs=[size_out, sec3_out], **quiet,
     )
     # 치수표 사진은 올리는 순간 읽는다. 잘못 읽은 숫자는 JSON 칸에서 고쳐 다시 저장한다
@@ -792,7 +793,7 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     compare_btn.click(
         fn=size_preview,
         inputs=[result_out, cloth_in, chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in,
-                shoulder_in, chest_in, waist_in, length_preference_in],
+                shoulder_in, chest_in, waist_in],
         outputs=[preview_out, preview_status_out, compare_out], **quiet,
     )
 

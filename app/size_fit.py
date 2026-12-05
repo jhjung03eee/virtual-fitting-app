@@ -14,7 +14,6 @@ import math
 from typing import Dict, List, Optional
 
 from length_fit import LENGTH_RULES, LengthReference
-from chest_fit import ChestReference
 
 # 핏 판정 구간 (단위 cm, 단면 기준 여유분 = 옷 단면 - 몸 단면)
 # 근거: 상의 가슴단면은 몸 단면보다 3~7cm 크면 일반적인 레귤러 핏으로 입힌다.
@@ -187,8 +186,7 @@ def classify_ease(category: str, dimension: str, ease_cm: float) -> str:
 
 
 def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
-                  length_reference: Optional[LengthReference] = None,
-                  chest_reference: Optional[ChestReference] = None) -> SizeFit:
+                  length_reference: Optional[LengthReference] = None) -> SizeFit:
     """한 사이즈에 대해 항목별 여유분과 점수를 계산한다."""
     row = chart.sizes[size]
     ideal = IDEAL_EASE.get(chart.category, {})
@@ -231,15 +229,12 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             dimension=dimension,
             garment_cm=garment_cm,
             body_cm=body,
-            ease_cm=round(ease, 2 if dimension == 'chest' and chest_reference else 1),
-            label=(chest_reference.classify(ease) if chart.category == 'upper' and dimension == 'chest'
-                   and chest_reference else classify_ease(chart.category, dimension, ease)),
+            ease_cm=round(ease, 1),
+            label=classify_ease(chart.category, dimension, ease),
         ))
 
         weight = DIMENSION_WEIGHT.get(dimension, 0.5)
         target = ideal.get(dimension, 0.0)
-        if chart.category == 'upper' and dimension == 'chest' and chest_reference:
-            target = chest_reference.target_cm
         penalty = abs(ease - target)
         if dimension in HARD_LIMIT_DIMENSIONS and ease < 0:
             penalty += abs(ease) * UNDERSIZE_PENALTY
@@ -250,8 +245,7 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
 
 
 def recommend(chart: SizeChart, body_cm: Dict[str, float],
-              length_reference: Optional[LengthReference] = None,
-              chest_reference: Optional[ChestReference] = None) -> Recommendation:
+              length_reference: Optional[LengthReference] = None) -> Recommendation:
     """치수표 전체를 평가해 가장 잘 맞는 사이즈를 고른다."""
     notes: List[str] = []
 
@@ -271,12 +265,6 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             '치수표와 몸 치수에 공통 항목이 없습니다. '
             f"치수표 항목: {', '.join(ko(d) for d in dims)} / 몸 치수 항목: {', '.join(ko(d) for d in sorted(body_cm))}"
         ])
-
-    if chart.category == 'upper' and chest_reference and 'chest' in usable:
-        notes.append(f'시장조사 가슴 기준 비교(실험): {chest_reference.preference} 목표 단면 여유 '
-                     f'+{chest_reference.target_cm:.2f}cm. 피팅모델 64건과 예측 가슴둘레로 계산한 기준이며 '
-                     '실제 착용감을 보장하지 않습니다.')
-        notes.append('별도 구매후기 10건의 핏 표기와 일치한 사례가 없어 일반 사용자에게 적용하는 정확도는 확인되지 않았습니다.')
 
     missing = [d for d in dims if d not in body_cm and d not in ESTIMATED_BODY_KEYS]
     if missing:
@@ -308,7 +296,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             f"{', '.join(ko(d) for d in unused)}"
         )
 
-    fits = [evaluate_size(chart, size, body_cm, length_reference, chest_reference) for size in chart.sizes]
+    fits = [evaluate_size(chart, size, body_cm, length_reference) for size in chart.sizes]
     # 입을 수 있는 것을 우선하고, 그 안에서 점수가 낮은 순
     ranked = sorted(fits, key=lambda f: (not f.wearable, f.score))
 

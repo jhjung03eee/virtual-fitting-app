@@ -37,7 +37,6 @@ from typing import Dict, List, Optional
 
 from size_fit import HARD_LIMIT_DIMENSIONS, Recommendation, SizeChart, recommend
 from length_fit import DEFAULT_LENGTH_PREFERENCE, LengthReference, make_length_reference
-from chest_fit import ChestReference, DEFAULT_CHEST_PREFERENCE, make_chest_reference
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           'data', 'body_models', 'sizekorea8_2020.json')
@@ -84,7 +83,6 @@ class Prediction:
     sources: List[str] = field(default_factory=list)   # 화면 안내용 ('가슴둘레 96.1cm 예측(평균 오차 2.4cm)')
     seed: int = 1
     length_reference: Optional[LengthReference] = None  # 입력 키에서 정하며 회귀 잔차로 흔들지 않는다.
-    chest_reference: Optional[ChestReference] = None
 
 
 @dataclass
@@ -117,9 +115,6 @@ class UnknownRecommendation:
 
         1·2등 사이즈 중 옷이 작은 쪽은 끼게 맞을 가능성, 큰 쪽은 헐렁하게 맞을 가능성을 알려 준다.
         """
-        # 시장조사 라벨의 슬림/오버는 실제 끼임·착용감 검증을 뜻하지 않는다.
-        if self.prediction.chest_reference is not None:
-            return ''
         best, second = self.recommendation.best, self.runner_up
         if best is None or second is None or self.confident or not self.fit_chances:
             return ''
@@ -153,8 +148,7 @@ LABEL = {'shoulder_cm': '어깨너비', 'chest_circumference_cm': '가슴둘레'
 
 def predict(category: str, sex: str, height_cm: float, weight_kg: float,
             measured: Optional[Dict[str, float]] = None, model: Optional[dict] = None,
-            age: Optional[float] = None, length_preference: str = DEFAULT_LENGTH_PREFERENCE,
-            market_chest: bool = False, chest_preference: str = DEFAULT_CHEST_PREFERENCE) -> Prediction:
+            age: Optional[float] = None, length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> Prediction:
     """키·몸무게(·나이)로 몸 치수를 예측한다. measured 에 줄자로 잰 값이 있으면 그 항목은 예측하지 않는다.
 
     age 를 주면 나이를 더한 식(`parts_age`, F-40)을 쓴다. 비우면 키·몸무게 식(`parts`) 그대로.
@@ -199,8 +193,7 @@ def predict(category: str, sex: str, height_cm: float, weight_kg: float,
     if use_age:
         sources.append(f'나이 {age:g}세 반영')
     reference = make_length_reference(h, sx, length_preference) if category == 'upper' else None
-    chest = make_chest_reference(market_chest, sx, chest_preference) if category == 'upper' else None
-    return Prediction(profile, sd, corr, sources, seed, reference, chest)
+    return Prediction(profile, sd, corr, sources, seed, reference)
 
 
 def to_chart_body(profile: Dict[str, float]) -> Dict[str, float]:
@@ -246,23 +239,21 @@ def _simulate(chart: SizeChart, pred: Prediction, samples: int = DEFAULT_SAMPLES
     counts = {s: 0 for s in chart.sizes}
     tight = {s: 0 for s in chart.sizes}
     loose = {s: 0 for s in chart.sizes}
-    tight_labels = ('작음', '슬림핏') if pred.chest_reference and chart.category == 'upper' else TIGHT_LABELS
-    loose_labels = ('오버핏',) if pred.chest_reference and chart.category == 'upper' else LOOSE_LABELS
     used = 0
     for _ in range(samples if fields else 1):
         z = [rng.gauss(0.0, 1.0) for _ in fields]
         p = dict(pred.profile)
         for i, f in enumerate(fields):
             p[f] = pred.profile[f] + sum(L[i][j] * z[j] for j in range(i + 1))
-        rec = recommend(chart, to_chart_body(p), pred.length_reference, pred.chest_reference)
+        rec = recommend(chart, to_chart_body(p), pred.length_reference)
         if rec.best is not None:
             counts[rec.best.size] += 1
             used += 1
             for fit in rec.ranked:
                 d = _main_dimension(fit)
                 if d is not None:
-                    tight[fit.size] += d.label in tight_labels
-                    loose[fit.size] += d.label in loose_labels
+                    tight[fit.size] += d.label in TIGHT_LABELS
+                    loose[fit.size] += d.label in LOOSE_LABELS
     probs = {s: (c / used if used else 0.0) for s, c in counts.items()}
     chances = {s: {'tight': tight[s] / used if used else 0.0, 'loose': loose[s] / used if used else 0.0}
                for s in chart.sizes}
@@ -287,12 +278,11 @@ def size_input_mode(category: str, sex, height_cm, weight_kg, measured: Dict[str
 def recommend_unknown(chart: SizeChart, sex: str, height_cm: float, weight_kg: float,
                       measured: Optional[Dict[str, float]] = None, samples: int = DEFAULT_SAMPLES,
                       model: Optional[dict] = None, age: Optional[float] = None,
-                      length_preference: str = DEFAULT_LENGTH_PREFERENCE, market_chest: bool = False,
-                      chest_preference: str = DEFAULT_CHEST_PREFERENCE) -> UnknownRecommendation:
+                      length_preference: str = DEFAULT_LENGTH_PREFERENCE) -> UnknownRecommendation:
     """치수를 모를 때의 추천. 결과의 recommendation 은 size_fit.Recommendation 이라 기존 화면 코드로 그릴 수 있다."""
     pred = predict(chart.category, sex, height_cm, weight_kg, measured, model, age=age,
-                   length_preference=length_preference, market_chest=market_chest, chest_preference=chest_preference)
-    point = recommend(chart, to_chart_body(pred.profile), pred.length_reference, pred.chest_reference)
+                   length_preference=length_preference)
+    point = recommend(chart, to_chart_body(pred.profile), pred.length_reference)
     probs, chances = _simulate(chart, pred, samples)
     point_best = point.best.size if point.best else None
     if point.best is not None and any(probs.values()):

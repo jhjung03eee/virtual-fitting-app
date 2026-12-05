@@ -9,7 +9,6 @@
 > - 팀원 각자 모델 하나씩 조사·실험하는 규약: **[docs/MODEL_STUDY.md](docs/MODEL_STUDY.md)**
 > - 환경 함정 모음: **[docs/ENVIRONMENT.md](docs/ENVIRONMENT.md)**
 > - 시장조사 기반 총장 분류·기장 선호·집계 데이터와 PR22 소매 통합: **[docs/LENGTH_FIT_REFERENCE.md](docs/LENGTH_FIT_REFERENCE.md)**
-> - 기본값을 유지하는 선택형 가슴 비교·집계와 한계: **[docs/MARKET_CHEST_EXPERIMENT.md](docs/MARKET_CHEST_EXPERIMENT.md)**
 
 ## 팀원용 빠른 시작 — 데모 보기
 

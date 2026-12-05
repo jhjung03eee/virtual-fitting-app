@@ -12,6 +12,34 @@ from size_fit import SizeChart, recommend
 from size_unknown import predict, recommend_unknown, size_input_mode
 
 
+class TestUserSleeve(unittest.TestCase):
+    """'치수를 알아요'의 소매길이 = 잘 맞는 상의 소매길이. 옷 대 옷으로 비교한다 (2026-12-05)."""
+
+    def test_compares_sleeve_to_sleeve_and_scores(self):
+        chart = SizeChart('소매', 'upper', {'M': {'chest': 53, 'shoulder': 44, 'sleeve': 20},
+                                          'L': {'chest': 53, 'shoulder': 44, 'sleeve': 24}})
+        rec = recommend(chart, {'chest': 48, 'shoulder': 44, 'user_sleeve': 24})
+        self.assertEqual(rec.best.size, 'L')
+        by = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
+        self.assertEqual((by['M'].ease_cm, by['M'].label), (-4.0, '짧음'))
+        self.assertEqual((by['L'].ease_cm, by['L'].label), (0.0, '비슷'))
+        self.assertFalse(any('사용하지 않았습니다' in n for n in rec.notes))
+
+    def test_back_sleeve_chart_is_converted(self):
+        chart = SizeChart('등중심', 'upper', {'M': {'chest': 53, 'shoulder': 43, 'back_sleeve': 42}})
+        d = next(d for d in recommend(chart, {'chest': 48, 'user_sleeve': 23}).best.dimensions
+                 if d.dimension == 'sleeve')
+        self.assertEqual((d.garment_cm, d.ease_cm), (20.5, -2.5))  # 42 − 43/2
+
+    def test_flows_through_estimate_and_range_check(self):
+        chart = json.loads((ROOT / 'data' / 'size_charts' / 'uniqlo_crew_tee_navy.json').read_text(encoding='utf-8'))
+        result = recommend_unknown(SizeChart.from_dict(chart), '남', 175, 70, samples=50, user_sleeve_cm=23)
+        self.assertEqual(next(d for d in result.recommendation.best.dimensions
+                              if d.dimension == 'sleeve').body_cm, 23)
+        with self.assertRaises(ValueError):
+            predict('upper', '남', 175, 70, user_sleeve_cm=200)
+
+
 class TestLengthSleeveIntegration(unittest.TestCase):
     def test_real_chart_has_length_and_short_sleeve_without_double_shoulder(self):
         raw = json.loads((ROOT / 'data/size_charts/uniqlo_crew_tee_navy.json').read_text(encoding='utf8'))

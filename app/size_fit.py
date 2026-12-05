@@ -67,7 +67,17 @@ SLEEVE_SHORT_BANDS = [
     (1.0, 99.0, '팔꿈치 덮음'),
 ]
 # 직접 측정 입력 없이 회귀로만 사용하는 소매 항목과 총장 표시용 보조 값.
-ESTIMATED_BODY_KEYS = ('length', 'sleeve', 'sleeve_elbow')
+# user_sleeve: '치수를 알아요'에서 넣은 잘 맞는 상의의 소매길이 (몸 치수가 아니라 옷 치수).
+ESTIMATED_BODY_KEYS = ('length', 'sleeve', 'sleeve_elbow', 'user_sleeve')
+USER_SLEEVE_SIMILAR_CM = 2.0  # 내 옷 소매와 ±2cm 안이면 '비슷'
+
+
+def check_user_sleeve(value) -> float:
+    """입력한 내 옷 소매길이 검사 (반팔 10cm대 ~ 긴팔 70cm대)."""
+    v = float(value)
+    if not math.isfinite(v) or not 5 <= v <= 90:
+        raise ValueError('소매길이는 5~90cm로 입력해 주세요 (잘 맞는 상의를 눕혀 어깨 끝에서 소매 끝까지).')
+    return v
 
 # 추천 점수를 매길 때 어떤 항목을 얼마나 중요하게 볼지.
 # 상의는 가슴이 맞아야 입을 수 있고 어깨는 어느 정도 여유가 허용된다.
@@ -210,6 +220,19 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
                                      length_reference.classify(garment_cm)))
             score += DIMENSION_WEIGHT['length'] * abs(margin)
             continue
+        if dimension == 'sleeve' and body_cm.get('user_sleeve') is not None and 'sleeve' in used:
+            # 내 옷 소매길이와 옷 대 옷으로 비교한다. 등중심~소매 치수표는 어깨너비 절반을 빼 소매길이로 바꾼다.
+            if back_sleeve is not None:
+                if row.get('shoulder') is None:
+                    continue
+                garment_cm = back_sleeve - row['shoulder'] / 2
+            target = body_cm['user_sleeve']
+            ease = garment_cm - target
+            label = ('짧음' if ease < -USER_SLEEVE_SIMILAR_CM else
+                     '김' if ease > USER_SLEEVE_SIMILAR_CM else '비슷')
+            dims.append(DimensionFit('sleeve', round(garment_cm, 2), target, round(ease, 1), label))
+            score += DIMENSION_WEIGHT['sleeve'] * abs(ease)
+            continue
         if dimension not in used or dimension not in body_cm:
             continue  # 판정 항목이 아니거나 몸 치수를 모르는 항목은 뺀다
         body = body_cm[dimension]
@@ -293,7 +316,10 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
     # 없는 경우가 있는데, 사용자가 입력한 값이 조용히 버려지면
     # 왜 반영이 안 됐는지 알 수 없다.
     unused = [d for d in sorted(body_cm) if d not in dims and d not in ESTIMATED_BODY_KEYS]
-    if 'sleeve' in dims and 'sleeve' in body_cm:
+    if 'sleeve' in dims and body_cm.get('user_sleeve') is not None:
+        notes.append(f'소매: 직접 입력한 평소 상의 소매길이 {body_cm["user_sleeve"]:g}cm와 비교했습니다 '
+                     '(+는 내 옷보다 길고 −는 짧음). 등중심~소매로 적힌 치수표는 어깨너비의 절반을 빼서 소매길이로 바꿨습니다.')
+    elif 'sleeve' in dims and 'sleeve' in body_cm:
         notes.append('소매는 목 뒤~소매 끝(어깨너비 ÷ 2 + 소매길이, 또는 등중심~소매)과 '
                      '목 뒤~손목을 비교한 참고값입니다. 반팔은 팔꿈치 기준으로 표시하며 점수에는 넣지 않습니다.')
     if unused:

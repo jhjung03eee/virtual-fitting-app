@@ -52,7 +52,7 @@ from garment_check import check_garment
 from mobile_capture import MobileCaptureUI
 from photo_check import check_photo, inspect_photo
 from restore_original import restore_original
-from size_fit import FIT_BANDS, SizeChart, ko, recommend
+from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, recommend
 from length_fit import make_length_reference
 from size_preview import PreviewError, make_previews
 from size_unknown import CONFIDENT, recommend_unknown, size_input_mode
@@ -119,7 +119,7 @@ def _note(level, lines, elapsed=None):
 
 
 def _recommend(chart_file, height, shoulder, chest, waist, sex=None,
-               user_length=None):
+               user_length=None, user_sleeve=None):
     """(치수표, 추천, None) 또는 (None, None, (제목, [문구]))."""
     if not chart_file:
         return None, None, (None, ['치수표가 없어 사이즈 추천을 건너뜁니다.'])
@@ -142,6 +142,8 @@ def _recommend(chart_file, height, shoulder, chest, waist, sex=None,
     chart = load_chart(chart_file)
     try:
         reference = make_length_reference(height, sex, user_length_cm=user_length) if chart.category == 'upper' else None
+        if chart.category == 'upper' and user_sleeve not in (None, '', 0):
+            body['user_sleeve'] = check_user_sleeve(user_sleeve)
     except ValueError as e:
         return None, None, ('입력값을 확인해주세요', [str(e)])
     rec = recommend(chart, body, reference)
@@ -198,9 +200,9 @@ def fit_scale_html(category, ranked, best_size) -> str:
 
 
 def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
-                user_length=None) -> str:
+                user_length=None, user_sleeve=None) -> str:
     """입력한 신체 치수와 옷 치수표를 비교해 사이즈 추천 카드(HTML)를 만든다."""
-    chart, rec, error = _recommend(chart_file, height, shoulder, chest, waist, sex, user_length)
+    chart, rec, error = _recommend(chart_file, height, shoulder, chest, waist, sex, user_length, user_sleeve)
     head = '<p class="fc-eyebrow">Size</p>'
     if error:
         title, lines = error
@@ -275,28 +277,28 @@ def sec(num, seconds=None):
 
 
 def auto_size_advice(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-                     user_length=None) -> str:
+                     user_length=None, user_sleeve=None) -> str:
     """입력 치수가 충분하면 그대로 추천하고, 모자라면 키·몸무게(·나이) 추정으로 추천한다."""
     if not chart_file:
-        return size_advice(chart_file, height, shoulder, chest, waist, sex, user_length)
+        return size_advice(chart_file, height, shoulder, chest, waist, sex, user_length, user_sleeve)
     if unknown_height not in (None, '', 0):
         height = unknown_height
     measured = {'shoulder_cm': shoulder, 'chest_circumference_cm': chest, 'waist_circumference_cm': waist}
     mode = size_input_mode(load_chart(chart_file).category, sex, height, weight, measured)
     if mode == 'estimate':
-        return size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist, user_length)
+        return size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist, user_length, user_sleeve)
     if mode == 'missing':
         return ('<div class="fc-size"><p class="fc-eyebrow">Size</p>'
                 '<h3 class="fc-size__title">입력값을 확인해주세요</h3>'
                 '<p class="fc-size__msg">치수를 모르면 성별 · 키 · 몸무게를 넣어 주세요. 치수를 추정해 추천해 드려요.</p></div>')
-    return size_advice(chart_file, height, shoulder, chest, waist, sex, user_length)
+    return size_advice(chart_file, height, shoulder, chest, waist, sex, user_length, user_sleeve)
 
 
 def size_only(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-              user_length=None):
+              user_length=None, user_sleeve=None):
     """합성 없이 사이즈 추천만 바로 보여준다 (합성은 한 장에 약 50초)."""
     start = time.perf_counter()
-    advice = auto_size_advice(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length)
+    advice = auto_size_advice(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length, user_sleeve)
     return advice, sec('03', time.perf_counter() - start)
 
 
@@ -343,7 +345,7 @@ def save_chart_text(text, cloth_label):
 # ---- 치수를 몰라요: 키·몸무게 → 예측 치수 → 사이즈별 맞을 확률 (app/size_unknown.py, PLAN.md F-37) ----
 # 위의 size_advice·_recommend 는 그대로 두고, 같은 카드 모양으로 확률 막대만 더해 그린다.
 def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist,
-                        user_length=None) -> str:
+                        user_length=None, user_sleeve=None) -> str:
     with_age = age not in (None, '', 0)
     head = f'<p class="fc-eyebrow">Size · 키·몸무게{"·나이" if with_age else ""}로 추정한 치수로 추천</p>'
 
@@ -359,7 +361,8 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     measured = {'shoulder_cm': shoulder, 'chest_circumference_cm': chest, 'waist_circumference_cm': waist}
     try:
         u = recommend_unknown(chart, sex, float(height), float(weight), measured=measured,
-                              age=float(age) if with_age else None, user_length_cm=user_length)
+                              age=float(age) if with_age else None, user_length_cm=user_length,
+                              user_sleeve_cm=user_sleeve)
     except ValueError as e:
         return fail('입력값을 확인해주세요', [str(e)])
     rec = u.recommendation
@@ -432,12 +435,12 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
 
 
 def size_unknown_only(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-                      user_length=None):
+                      user_length=None, user_sleeve=None):
     """치수를 몰라요 버튼: 키·몸무게(·나이)로 추천 (합성 없음). 상자 안 키가 비어 있으면 위 '내 치수'의 키를 쓴다."""
     start = time.perf_counter()
     if unknown_height not in (None, '', 0):
         height = unknown_height
-    advice = size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist, user_length)
+    advice = size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist, user_length, user_sleeve)
     return advice, sec('03', time.perf_counter() - start)
 
 
@@ -510,7 +513,7 @@ def postprocess(person, result, cloth_type):
 
 def run(person, garment, cloth_label, garment_photo_label,
         chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-        user_length=None):
+        user_length=None, user_sleeve=None):
     """합성 → 후처리 → 사이즈 추천. 설정은 엔진 기본값으로 고정한다(스텝 25 · guidance 2.5 · 시드 42).
 
     고급 설정(스텝·시드·후보 장수·후처리 끄기·사진 검사 무시)과 후처리 전후 비교는 2026-11-02에 뺐다.
@@ -524,7 +527,7 @@ def run(person, garment, cloth_label, garment_photo_label,
         raise gr.Error(check.message() + '\n사진 검사 안내대로 다시 찍어 올려 주세요.')
 
     start = time.perf_counter()
-    advice = auto_size_advice(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length)
+    advice = auto_size_advice(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length, user_sleeve)
     size_header = sec('03', time.perf_counter() - start)
 
     cloth_type = CLOTH_LABELS[cloth_label]
@@ -545,7 +548,7 @@ def run(person, garment, cloth_label, garment_photo_label,
 
 
 def recommended_size(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-                      user_length=None):
+                      user_length=None, user_sleeve=None):
     """사이즈 카드(auto_size_advice)와 같은 규칙으로 추천 사이즈 하나. 못 고르면 None."""
     if not chart_file:
         return None
@@ -557,15 +560,15 @@ def recommended_size(chart_file, height, sex, unknown_height, weight, age, shoul
         try:
             return recommend_unknown(chart, sex, float(est_height), float(weight), measured=measured,
                                      age=float(age) if age not in (None, '', 0) else None,
-                                     user_length_cm=user_length).recommendation.best.size
+                                     user_length_cm=user_length, user_sleeve_cm=user_sleeve).recommendation.best.size
         except (ValueError, AttributeError):
             return None
-    _chart, rec, error = _recommend(chart_file, est_height, shoulder, chest, waist, sex, user_length)
+    _chart, rec, error = _recommend(chart_file, est_height, shoulder, chest, waist, sex, user_length, user_sleeve)
     return None if error else rec.best.size
 
 
 def size_preview(result, cloth_label, chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist,
-                  user_length=None):
+                  user_length=None, user_sleeve=None):
     """사이즈별 예상 착용 모습 (F-39): 합성 결과를 추천 사이즈로 보고, 다른 사이즈는 총장 비율만큼 몸판 기장만 바꾼다."""
     def fail(text):
         return [], _note('warn', [text]), ''
@@ -577,7 +580,7 @@ def size_preview(result, cloth_label, chart_file, height, sex, unknown_height, w
     if not chart_file:
         return fail('치수표를 골라 주세요.')
     chart = load_chart(chart_file)
-    base = recommended_size(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length)
+    base = recommended_size(chart_file, height, sex, unknown_height, weight, age, shoulder, chest, waist, user_length, user_sleeve)
     if base is None:
         return fail('추천 사이즈를 정하지 못했어요. 치수 또는 성별·키·몸무게를 넣어 주세요.')
     try:
@@ -640,8 +643,8 @@ def switch_measure_mode(mode):
     """알아요/몰라요에 맞는 칸만 보이고, 숨기는 쪽 값은 비운다 (숨은 값이 추천에 섞이지 않게)."""
     known = mode == MEASURE_MODES[1]
     est = gr.update(value=None) if known else gr.update()        # 몸무게, 나이 (알아요면 비움). 키·성별은 공통 칸
-    tape = gr.update() if known else gr.update(value=None)       # 어깨, 가슴, 허리, 총장 (몰라요면 비움)
-    return gr.update(visible=not known), gr.update(visible=known), est, est, tape, tape, tape, tape
+    tape = gr.update() if known else gr.update(value=None)       # 어깨, 가슴, 허리, 총장, 소매 (몰라요면 비움)
+    return gr.update(visible=not known), gr.update(visible=known), est, est, tape, tape, tape, tape, tape
 
 
 SIZE_PLACEHOLDER = ('<div class="fc-size"><p class="fc-eyebrow">Size</p>'
@@ -704,12 +707,15 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                     shoulder_in = gr.Number(value=None, label='어깨너비 (cm)', placeholder='어깨 끝에서 끝까지')
                     chest_in = gr.Number(value=None, label='가슴둘레 (cm)', placeholder='가장 두꺼운 곳 한 바퀴')
                     waist_in = gr.Number(value=None, label='허리둘레 (cm)', placeholder='배꼽 높이 한 바퀴')
-                    # 2026-12-05: 총장은 몸에서 재기 어려워 잘 맞는 상의의 총장을 받는다 (알아요 모드만)
+                with gr.Row():
+                    # 2026-12-05: 총장·소매는 몸에서 재기 어려워 잘 맞는 상의의 치수를 받는다 (알아요 모드만)
                     length_in = gr.Number(value=None, label='총장 (cm)', placeholder='잘 맞는 상의 총장')
+                    sleeve_in = gr.Number(value=None, label='소매길이 (cm)', placeholder='잘 맞는 상의 소매길이')
                 gr.HTML('<p class="fc-help">아는 것만 넣어도 돼요. 둘레로 넣으면 치수표의 단면과 자동으로 맞춰요 '
                         '(가슴둘레 96 → 단면 48). 빈 칸은 성별과 몸무게가 있으면 추정으로 채워요. '
-                        '총장은 잘 맞는 상의를 눕혀 어깨 맨 위(목 옆)에서 밑단까지 잰 길이예요. '
-                        '비우면 키에 맞는 스탠다드 기장과 비교해요.</p>', padding=False)
+                        '총장, 소매길이는 잘 맞는 상의(같은 반팔이나 긴팔)를 눕혀 잰 길이예요. '
+                        '총장을 비우면 키에 맞는 스탠다드 기장과 비교해요.</p>',
+                        padding=False)
 
             _initial = list_charts('upper')
             chart_in = gr.Dropdown(choices=_initial, value=(_initial or [None])[0],
@@ -765,7 +771,7 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     garment_photo_in.change(fn=garment_status, inputs=[garment_in, garment_photo_in],
                             outputs=[garment_status_out, sec2_out], **quiet)
     mode_in.change(fn=switch_measure_mode, inputs=[mode_in],
-                   outputs=[unknown_box, known_box, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in],
+                   outputs=[unknown_box, known_box, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in, sleeve_in],
                    **quiet)
     next_measure_btn.click(fn=go_measure, inputs=None, outputs=[steps], **quiet)
 
@@ -773,13 +779,13 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     run_btn.click(
         fn=run,
         inputs=[person_in, garment_in, cloth_in, garment_photo_in,
-                chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in],
+                chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in, sleeve_in],
         outputs=[result_out, size_out, info_out, sec3_out, sec4_out], **quiet,
     )
     size_btn.click(fn=go_result, inputs=None, outputs=[steps], **quiet)
     size_btn.click(
         fn=size_only,
-        inputs=[chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in],
+        inputs=[chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in, shoulder_in, chest_in, waist_in, length_in, sleeve_in],
         outputs=[size_out, sec3_out], **quiet,
     )
     # 치수표 사진은 올리는 순간 읽는다. 잘못 읽은 숫자는 JSON 칸에서 고쳐 다시 저장한다
@@ -791,7 +797,7 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
     compare_btn.click(
         fn=size_preview,
         inputs=[result_out, cloth_in, chart_in, height_in, sex_in, unknown_height_in, weight_in, age_in,
-                shoulder_in, chest_in, waist_in, length_in],
+                shoulder_in, chest_in, waist_in, length_in, sleeve_in],
         outputs=[preview_out, preview_status_out, compare_out], **quiet,
     )
 

@@ -163,6 +163,23 @@ FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': '
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
 
+def fit_chips_html(chart, by_size, best) -> str:
+    """사이즈마다 어떤 핏이 되는지 (2026-12-05). 레귤러만 고르게 하지 않고 루즈·오버핏도 사용자가 고르게 한다.
+
+    핏은 주 부위(상의 가슴, 하의 허리) 여유분 라벨. 검게 칠한 칸은 레귤러 핏 기준 추천.
+    """
+    dim = SCALE_DIMENSION.get(chart.category)
+    out = []
+    for size in chart.sizes:
+        fit = by_size[size]
+        main = next((d for d in fit.dimensions if d.dimension == dim), None)
+        label = '작아요' if not fit.wearable else (f'{main.label} 핏' if main else '')
+        out.append(f'<span class="fc-chip{" is-pick" if size == best.size else ""}'
+                   f'{"" if fit.wearable else " is-no"}">{html.escape(size)}'
+                   f'<small class="fc-chip__fit">{html.escape(label)}</small></span>')
+    return ''.join(out)
+
+
 def fit_scale_html(category, ranked, best_size) -> str:
     """핏 스케일 (디자인 시안 5번): 여유분 축 위에 사이즈를 점으로 찍는다. 레귤러 구간만 검게.
 
@@ -215,10 +232,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         verdict = f"{labels.get('chest') or labels.get('waist') or '레귤러'} 핏"
     else:
         verdict = '모든 사이즈가 몸보다 작아요'
-    chips = ''.join(
-        f'<span class="fc-chip{" is-pick" if size == best.size else ""}'
-        f'{"" if by_size[size].wearable else " is-no"}">{html.escape(size)}</span>'
-        for size in chart.sizes)
+    chips = fit_chips_html(chart, by_size, best)
 
     dims = [d.dimension for d in best.dimensions]
     has_length = 'length' not in dims and any('length' in row for row in chart.sizes.values())
@@ -240,6 +254,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         f'<div class="fc-size__head"><span class="fc-size__big">{html.escape(best.size)}</span>'
         f'<span class="fc-size__verdict{"" if best.wearable else " is-no"}">{verdict}</span></div>'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준</p>'
+        '<p class="fc-help" style="margin:0 0 6px">사이즈마다 이런 핏이 돼요. 검은 칸이 레귤러 핏 추천이고, 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
@@ -370,10 +385,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     by_size = {fit.size: fit for fit in rec.ranked}
     labels = {d.dimension: d.label for d in best.dimensions}
     verdict = f"{labels.get('chest') or labels.get('waist') or '레귤러'} 핏" if best.wearable else '모든 사이즈가 몸보다 작아요'
-    chips = ''.join(
-        f'<span class="fc-chip{" is-pick" if size == best.size else ""}'
-        f'{"" if by_size[size].wearable else " is-no"}">{html.escape(size)} {probs[size] * 100:.0f}%</span>'
-        for size in chart.sizes)
+    chips = fit_chips_html(chart, by_size, best)
     bars = ''.join(
         '<div style="display:grid;grid-template-columns:52px 1fr 56px;gap:10px;align-items:center;font-size:17px;'
         f'{"font-weight:700" if size == best.size else "opacity:.75"}">'
@@ -418,6 +430,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'{"" if probs[best.size] >= CONFIDENT else " · 경계에 있어요"}</p>'
         f'{hint_html}'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준 · 예측 치수 기준</p>'
+        '<p class="fc-help" style="margin:0 0 6px">사이즈마다 이런 핏이 돼요. 검은 칸이 레귤러 핏 추천이고, 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'
         f'<div class="fc-unknown-bars" style="display:grid;gap:8px;margin:8px 0 14px">{bars}</div>'

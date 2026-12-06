@@ -3,8 +3,8 @@
 정답 = 그 사람의 실제 치수(088 어깨사이너비·042 젖가슴둘레·045 허리둘레)를 넣었을 때 size_fit.recommend 가 내는 사이즈.
 비교:
   A 평균만   : 성별 평균 치수를 넣었을 때 (아무 정보 없이 찍기)
-  B 한 점    : 회귀 예측값 그대로
-  C 확률 최대 : app/size_unknown.recommend_unknown (앱이 쓰는 것)
+  B 한 점    : 회귀 예측값 그대로 (2026-12-06부터 앱 추천)
+  C 확률 최대 : recommend_unknown 확률이 가장 큰 사이즈 (12-05까지 앱 추천)
   D C + 줄자 1개 : C 의 확률이 60% 미만이면 주 부위(상의 가슴, 하의 허리)만 실제 값으로 바꿔 다시 추천
 분할은 scripts/fit_body_model.py 와 같다(같은 필터·seed) — 학습에 안 쓴 사람만 쓴다. 원자료는 저장소에 없다.
 
@@ -67,7 +67,8 @@ def main():
                 avg = dict(base, **{FIELD[t]: split[sx]['mean'][t] for t in parts})
                 K = best(chart, known)
                 u = su.recommend_unknown(chart, sx, p['height'], p['weight'], samples=a.samples)
-                B, C = u.point_best, u.recommendation.best.size
+                B = u.point_best   # 2026-12-06부터 앱 추천 = B
+                C = max(order, key=lambda s: (u.probabilities[s], -order.index(s)))
                 conf = u.probabilities[C] >= su.CONFIDENT
                 if conf:
                     D = C

@@ -28,7 +28,7 @@ class TestUserLength(unittest.TestCase):
         rec = recommend(self.CHART, {'chest': 48}, ref)
         self.assertEqual(rec.best.size, 'M')
         labels = {f.size: next(d.label for d in f.dimensions if d.dimension == 'length') for f in rec.ranked}
-        self.assertEqual(labels, {'S': '짧음', 'M': '비슷', 'L': '김'})
+        self.assertEqual(labels, {'S': '짧음', 'M': '적당', 'L': '김'})
 
     def test_user_length_flows_through_estimate(self):
         result = recommend_unknown(self.CHART, '남', 180, 70, samples=50, user_length_cm=74)
@@ -41,12 +41,14 @@ class TestUserLength(unittest.TestCase):
 
 
 class TestMarketLength(unittest.TestCase):
-    def test_calibration_counts_and_boundary_inclusion(self):
+    def test_calibration_counts_and_cm_bands(self):
+        """라벨은 키 비율이 아니라 목표 총장 ±3cm 구간 (2026-12-06)."""
         self.assertEqual(sum(sum(s['sample_counts'].values()) for s in LENGTH_RULES['sex'].values()), 75)
-        for sex, low, high in [('남', .372, .415), ('여', .337, .393)]:
+        for sex in ('남', '여'):
             ref = make_length_reference(170, sex)
-            for length, expected in [(170 * low - .0001, '크롭'), (170 * low, '스탠다드'),
-                                     (170 * high - .0001, '스탠다드'), (170 * high, '롱')]:
+            t = ref.target_cm
+            for length, expected in [(t - 3.01, '짧음'), (t - 2.99, '적당'), (t, '적당'),
+                                     (t + 2.99, '적당'), (t + 3.01, '김')]:
                 self.assertEqual(ref.classify(length), expected)
 
     def test_missing_context_and_invalid_values(self):
@@ -65,9 +67,7 @@ class TestMarketLength(unittest.TestCase):
         for ref, size in zip(refs, ['S', 'M', 'L']):
             rec = recommend(chart, {'chest': 48}, ref)
             self.assertEqual(rec.best.size, size)
-            self.assertEqual([next(d.label for d in f.dimensions if d.dimension == 'length')
-                              for f in sorted(rec.ranked, key=lambda f: f.size)],
-                             ['롱', '스탠다드', '크롭'])  # L, M, S 문자 순
+            self.assertEqual(next(d.label for d in rec.best.dimensions if d.dimension == 'length'), '적당')
             margin = chart.sizes[size]['length'] - ref.target_cm
             self.assertAlmostEqual(rec.best.score, round(abs(margin) * .3, 2))
 

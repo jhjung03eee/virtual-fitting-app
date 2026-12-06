@@ -263,7 +263,9 @@ footer { display: none !important; }
 .fc-scale__band.is-regular { color: var(--fc-ink); font-weight: 700; }
 
 /* 키·몸무게 추정 카드 */
-.fc-unknown-card .fc-unknown-prob { margin: 8px 0 0; font-size: 20px; font-weight: 800; color: var(--fc-point); }
+.fc-unknown-card .fc-unknown-prob { margin: 8px 0 0; font-size: 16px; font-weight: 600; color: var(--fc-point); }
+.fc-unknown-card .fc-unknown-prob.is-edge { color: #b26a00; }
+.fc-unknown-more summary { cursor: pointer; font-size: 14px; opacity: .75; }
 
 /* ④ 사이즈 비교 표 */
 .fc-cmp { margin-top: 18px; padding: 22px 24px; border: 1px solid var(--fc-line); background: var(--fc-surface); }

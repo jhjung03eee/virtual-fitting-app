@@ -52,8 +52,11 @@ class TestSizeUnknown(unittest.TestCase):
                 b = su.recommend_unknown(chart, sex, h, w, samples=300)
                 self.assertAlmostEqual(sum(a.probabilities.values()), 1.0, places=9)
                 self.assertEqual(a.probabilities, b.probabilities)
-                best = a.recommendation.best.size
-                self.assertEqual(best, max(chart.sizes, key=lambda s: (a.probabilities[s], -list(chart.sizes).index(s))))
+                # 추천 = 예측값 한 점으로 고른 사이즈. 확률 1등이 아니면 반드시 '경계'로 표시된다
+                self.assertEqual(a.recommendation.best.size, a.point_best)
+                top = max(chart.sizes, key=lambda s: (a.probabilities[s], -list(chart.sizes).index(s)))
+                if a.point_best != top:
+                    self.assertFalse(a.confident)
 
     def test_all_measured_equals_plain_recommend(self):
         """실측 치수와 동일한 키·성별의 총장 기준을 주면 두 경로가 같은 사이즈를 골라야 한다."""

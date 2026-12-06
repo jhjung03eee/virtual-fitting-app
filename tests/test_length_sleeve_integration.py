@@ -72,7 +72,7 @@ class TestOverallFit(unittest.TestCase):
         self.assertEqual(no_len.best.size, 'S')
 
     def test_short_sleeve_not_in_total(self):
-        chart = SizeChart('반팔', 'upper', {'M': {'chest': 53, 'shoulder': 44.5, 'sleeve': 20}})
+        chart = SizeChart('반팔', 'upper', {'M': {'chest': 53, 'shoulder': 49, 'sleeve': 20}})   # 어깨 +5 = 목표
         fit = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}).best
         self.assertIsNone(next(d for d in fit.dimensions if d.dimension == 'sleeve').ideal_ease)
         self.assertAlmostEqual(overall_ease('upper', fit), 5.0, places=1)   # 가슴 0, 어깨 0 → 목표 그대로
@@ -98,9 +98,9 @@ class TestLengthSleeveIntegration(unittest.TestCase):
         ref = make_length_reference(180, '남')
         chart = SizeChart('긴팔 통합', 'upper', {'M': {'chest': 53, 'shoulder': 44.5,
                           'length': ref.target_cm + 4, 'sleeve': 61.75}})
-        rec = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}, ref)
-        # 가슴/어깨 벌점 0, 총장 .3*4, 소매: 44.5/2+61.75-80=4, 목표 2 -> .3*2
-        self.assertEqual(rec.best.score, 1.8)
+        rec = recommend(chart, {'chest': 48, 'shoulder': 39.5, 'sleeve': 80, 'sleeve_elbow': 55}, ref)
+        # 가슴 +5, 어깨 +5 벌점 0, 총장 .3*4, 소매: 44.5/2+61.75-80=4, 목표 4 -> 0 (12/6 어깨 +5, 긴팔 +4)
+        self.assertEqual(rec.best.score, 1.2)
         self.assertEqual(next(d for d in rec.best.dimensions if d.dimension == 'length').label, '김')
 
     def test_raglan_skips_sleeve_without_blocking_market_length(self):

@@ -75,7 +75,7 @@ class TestEvaluateSize(unittest.TestCase):
 
 class TestRecommend(unittest.TestCase):
     def test_picks_regular_fit(self):
-        body = {'chest': 47.0, 'shoulder': 44.5}   # M이면 가슴 +5.0 (레귤러)
+        body = {'chest': 47.0, 'shoulder': 40.0}   # M이면 가슴 +5.0, 어깨 +5.0 (둘 다 목표, 12/6 어깨 목표 +5)
         rec = recommend(UPPER, body)
         self.assertEqual(rec.best.size, 'M')
         self.assertTrue(rec.best.wearable)
@@ -131,7 +131,7 @@ class TestRecommend(unittest.TestCase):
 
     def test_sleeve_short_and_long(self):
         """F-43: 소매 끝 = 어깨너비 ÷ 2 + 소매길이. 반팔은 팔꿈치 기준 위치만(점수 없음), 긴팔은 손목 기준 판정."""
-        body = {'chest': 47.0, 'shoulder': 44.0, 'sleeve': 80.0, 'sleeve_elbow': 55.0}
+        body = {'chest': 47.0, 'shoulder': 41.0, 'sleeve': 80.0, 'sleeve_elbow': 55.0}   # 어깨는 직선 기준(12/6)
         tee = SizeChart(name='반팔', category='upper', sizes={
             'S': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 20.0},
             'M': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 30.0}})

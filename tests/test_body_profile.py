@@ -110,8 +110,9 @@ class TestEndToEnd(unittest.TestCase):
     )
 
     def test_recommendation_from_profile(self):
-        # 가슴둘레 94 -> 단면 47. M(52)이면 여유 +5 로 레귤러
-        p = BodyProfile(height_cm=175, chest_circumference_cm=94.0, shoulder_cm=44.5)
+        # 가슴둘레 94 -> 단면 47. M(52)이면 여유 +5 로 레귤러.
+        # 어깨는 사이즈코리아 어깨사이너비(직선) 기준이라 175cm 평균 40 정도 → M 어깨 45 가 목표 +5 (12/6)
+        p = BodyProfile(height_cm=175, chest_circumference_cm=94.0, shoulder_cm=40.0)
         rec = recommend(self.CHART, p.to_chart_dimensions())
         self.assertEqual(rec.best.size, 'M')
 

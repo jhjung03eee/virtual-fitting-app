@@ -52,7 +52,7 @@ from garment_check import check_garment
 from mobile_capture import MobileCaptureUI
 from photo_check import check_photo, inspect_photo
 from restore_original import restore_original
-from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, overall_ease, overall_label, recommend
+from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, overall_bands, overall_ease, overall_label, recommend
 from length_fit import make_length_reference
 from size_preview import PreviewError, make_previews
 from size_unknown import recommend_unknown, size_input_mode
@@ -186,7 +186,8 @@ def fit_help_html(ranked) -> str:
 def scale_caption(category, ranked) -> str:
     names = scored_names(ranked)
     main = SHORT_KO.get(SCALE_DIMENSION.get(category), '')
-    return f'{", ".join(names)} 종합 ({main} 여유로 환산)' if len(names) > 1 else f'{main}단면 여유분 기준'
+    which = ', '.join(names) if len(names) > 1 else main
+    return f'{which} 종합 점수 (0 = 모든 항목이 목표, −는 작은 쪽, +는 큰 쪽)'
 
 
 def fit_chips_html(chart, by_size, best) -> str:
@@ -208,10 +209,10 @@ def fit_chips_html(chart, by_size, best) -> str:
 def fit_scale_html(category, ranked, best_size) -> str:
     """핏 스케일 (디자인 시안 5번): 여유분 축 위에 사이즈를 점으로 찍는다. 레귤러 구간만 검게.
 
-    숫자를 읽지 않아도 위치로 판단하게 하는 그림. 점 위치는 종합 여유 (size_fit.overall_ease, 주 부위 여유분 단위).
+    숫자를 읽지 않아도 위치로 판단하게 하는 그림. 점 위치는 종합 점수 (size_fit.overall_ease, 0이 가운데),
+    구간은 종합 점수 구간 (size_fit.overall_bands, 12/6).
     """
-    dim = SCALE_DIMENSION.get(category)
-    bands = FIT_BANDS.get(category, {}).get(dim)
+    bands = overall_bands(category)
     points = [(fit.size, e) for fit in ranked if (e := overall_ease(category, fit)) is not None]
     if not bands or not points:
         return ''
@@ -226,12 +227,13 @@ def fit_scale_html(category, ranked, best_size) -> str:
             continue
         segs.append(f'<span class="fc-scale__seg{" is-regular" if label == "레귤러" else ""}" '
                     f'style="left:{a:.1f}%;width:{b - a:.1f}%"></span>')
+        rng = (f'~{high:+g}' if abs(low) >= 90 else f'{low:+g}~' if abs(high) >= 90 else f'{low:+g}~{high:+g}')
         labels.append(f'<span class="fc-scale__band{" is-regular" if label == "레귤러" else ""}" '
-                      f'style="left:{(a + b) / 2:.1f}%">{html.escape(label)}</span>')
+                      f'style="left:{(a + b) / 2:.1f}%">{html.escape(label)} {rng.replace("-", "−")}</span>')
     order = {s: i for i, (s, _) in enumerate(points)}
     dots = ''.join(
         f'<span class="fc-scale__dot{" is-pick" if s == best_size else ""}" style="left:{pos(e):.1f}%" '
-        f'title="{html.escape(s)} {e:+.1f}cm"><i>{html.escape(s)}</i></span>'
+        f'title="{html.escape(s)} 종합 점수 {e:+.2f}"><i>{html.escape(s)} {e:+.1f}</i></span>'
         for s, e in sorted(points, key=lambda p: order[p[0]]))
     return (f'<div class="fc-scale"><div class="fc-scale__head"><b>FIT SCALE</b>'
             f'<span>{html.escape(scale_caption(category, ranked))}</span></div>'

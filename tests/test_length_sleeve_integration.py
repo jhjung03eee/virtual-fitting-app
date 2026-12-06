@@ -56,7 +56,7 @@ class TestOverallFit(unittest.TestCase):
     def test_small_chest_is_small_even_if_long(self):
         chart = SizeChart('작은 가슴', 'upper', {'M': {'chest': 47, 'shoulder': 50, 'length': 90}})
         fit = recommend(chart, {'chest': 48, 'shoulder': 44}, make_length_reference(175, '남')).best
-        self.assertGreater(overall_ease('upper', fit), 3)   # 어깨, 총장이 커서 종합값은 +
+        self.assertGreater(overall_ease('upper', fit), 0)   # 어깨, 총장이 커서 종합 점수는 +
         self.assertEqual(overall_label('upper', fit), '작음')
 
     def test_recommend_by_signed_total_and_guard_short_length(self):
@@ -75,7 +75,7 @@ class TestOverallFit(unittest.TestCase):
         chart = SizeChart('반팔', 'upper', {'M': {'chest': 53, 'shoulder': 49, 'sleeve': 20}})   # 어깨 +5 = 목표
         fit = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}).best
         self.assertIsNone(next(d for d in fit.dimensions if d.dimension == 'sleeve').ideal_ease)
-        self.assertAlmostEqual(overall_ease('upper', fit), 5.0, places=1)   # 가슴 0, 어깨 0 → 목표 그대로
+        self.assertAlmostEqual(overall_ease('upper', fit), 0.0, places=1)   # 가슴, 어깨 모두 목표 → 종합 점수 0
 
 
 class TestLengthSleeveIntegration(unittest.TestCase):

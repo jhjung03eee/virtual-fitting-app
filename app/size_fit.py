@@ -206,34 +206,47 @@ def classify_ease(category: str, dimension: str, ease_cm: float) -> str:
 MAIN_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
 
+def overall_bands(category: str) -> list:
+    """종합 점수 구간. 주 부위 구간을 그 목표만큼 옮겨 0이 가운데가 되게 한다 (상의: −5, −2, +2, +7 / 하의: −3, −1, +2)."""
+    main = MAIN_DIMENSION.get(category)
+    target = IDEAL_EASE.get(category, {}).get(main, 0.0)
+    return [(lo - target if abs(lo) < 90 else lo, hi - target if abs(hi) < 90 else hi, label)
+            for lo, hi, label in FIT_BANDS.get(category, {}).get(main, [])]
+
+
 def overall_ease(category: str, fit: 'SizeFit') -> Optional[float]:
-    """주 부위 여유분으로 환산한 종합 여유(cm). 주 부위가 점수에 없으면 None."""
+    """종합 점수 = Σ 중요도 × (여유분 − 목표) ÷ Σ 중요도. 0이면 모든 항목이 목표, −는 작은 쪽, +는 큰 쪽.
+
+    주 부위(가슴, 허리)가 점수에 없으면 None. 반올림하면 구간 경계에서 라벨이 바뀌므로 화면에서만 반올림한다.
+    """
     main = MAIN_DIMENSION.get(category)
     scored = [d for d in fit.dimensions if d.ideal_ease is not None]
     if main is None or not any(d.dimension == main for d in scored):
         return None
     weights = [DIMENSION_WEIGHT.get(d.dimension, 0.5) for d in scored]
-    dev = sum(w * (d.ease_cm - d.ideal_ease) for w, d in zip(weights, scored)) / sum(weights)
-    return IDEAL_EASE[category][main] + dev   # 반올림하면 구간 경계에서 라벨이 바뀌므로 화면에서만 반올림
+    return sum(w * (d.ease_cm - d.ideal_ease) for w, d in zip(weights, scored)) / sum(weights)
 
 
 def overall_label(category: str, fit: 'SizeFit') -> str:
-    """사이즈 하나의 종합 핏 라벨 (작음, 타이트, 레귤러, 루즈, 오버핏)."""
+    """사이즈 하나의 종합 핏 라벨 (작음, 타이트, 레귤러, 루즈, 오버핏). 종합 점수를 종합 점수 구간에 넣는다."""
     main = next((d for d in fit.dimensions if d.dimension == MAIN_DIMENSION.get(category)), None)
     if main is None:
         return '기준없음'
     if not fit.wearable or main.ease_cm < 0:
         return '작음'
     value = overall_ease(category, fit)
-    label = classify_ease(category, main.dimension, main.ease_cm if value is None else value)
-    return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합값이 0 아래여도 입을 수는 있다
+    if value is None:
+        label = classify_ease(category, main.dimension, main.ease_cm)
+    else:
+        label = next((lbl for lo, hi, lbl in overall_bands(category) if lo <= value < hi), '기준없음')
+    return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합 점수가 낮아도 입을 수는 있다
 
 
 def _rank_signed(category: str, fits: List['SizeFit']) -> List['SizeFit']:
     """사이즈 순위 (2026-12-06, 부호 있는 총점 기준).
 
-    종합 여유(overall_ease: (여유분 − 목표) × 중요도를 부호 그대로 평균, 주 부위 단위로 환산)가
-    목표(레귤러 구간 가운데)에 가장 가까운 사이즈가 1등이다.
+    종합 점수(overall_ease: (여유분 − 목표) × 중요도를 부호 그대로 가중 평균)가
+    0(모든 항목이 목표, 레귤러 구간 가운데)에 가장 가까운 사이즈가 1등이다.
     - 후보: 주 부위(가슴, 허리)가 몸보다 작지 않고, 총장이 목표보다 3cm 넘게 짧지 않은 사이즈.
       짧은 총장과 넓은 어깨가 서로 지워져 '레귤러'로 보이는 상쇄를 막는다. 후보가 없으면 입을 수 있는 것 전부.
     - 같은 거리면 거리 점수(score, 항목별 |여유분 − 목표|의 합)가 낮은 쪽.
@@ -254,7 +267,7 @@ def _rank_signed(category: str, fits: List['SizeFit']) -> List['SizeFit']:
 
     def gap(f):
         e = overall_ease(category, f)
-        return abs(e - target) if e is not None else float('inf')
+        return abs(e) if e is not None else float('inf')   # 종합 점수가 0(모든 항목이 목표)에 가까울수록 앞
 
     first = sorted(ok, key=lambda f: (gap(f), f.score))
     rest = sorted((f for f in fits if id(f) not in ok_ids), key=lambda f: (not f.wearable, gap(f), f.score))

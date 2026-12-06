@@ -18,7 +18,8 @@
    1등으로 뽑힌 비율 = 그 사이즈가 맞을 확률로 본다 (몬테카를로). seed 는 입력에서 만들어
    같은 사람에겐 늘 같은 답을 준다.
 
-3) 추천: 확률이 가장 큰 사이즈. 확률이 60% 미만이면 경계에 있다는 뜻 — 줄자로 주 부위(상의 가슴,
+3) 추천: 예측값 한 점을 '치수를 알아요'처럼 넣어 고른 사이즈 (2026-12-06부터. 그 전에는 확률이 가장 큰 사이즈였고,
+   F-37 평가에서 두 방식의 일치율은 84.2% / 84.4%로 거의 같다). 추천 사이즈의 확률이 60% 미만이면 경계에 있다는 뜻 — 줄자로 주 부위(상의 가슴,
    하의 허리) 하나만 재 넣으라고 안내한다. 줄자로 잰 항목이 있으면 그 항목은 예측하지 않고 그대로 쓴다.
 
 4) 경계 안내 (F-41): 확률을 낼 때 뽑은 같은 몸들로, 사이즈마다 "끼게 맞을 가능성"(주 부위 여유가 타이트 이하)과
@@ -88,9 +89,9 @@ class Prediction:
 
 @dataclass
 class UnknownRecommendation:
-    recommendation: Recommendation       # best 를 확률 최대 사이즈로 바꾼 size_fit.Recommendation
-    probabilities: Dict[str, float]      # 사이즈 → 확률 (치수표 순서)
-    point_best: Optional[str]            # 예측값 한 점으로만 고른 사이즈 (비교용)
+    recommendation: Recommendation       # 예측값 한 점으로 계산한 size_fit.Recommendation (best = 추천)
+    probabilities: Dict[str, float]      # 사이즈 → 확률 (치수표 순서). 경계 판단용
+    point_best: Optional[str]            # 예측값 한 점으로 고른 사이즈 (= recommendation.best.size)
     prediction: Prediction
     samples: int
     # 사이즈 → {'tight': 끼게 맞을 가능성, 'loose': 헐렁하게 맞을 가능성} (그 사이즈를 입었다고 할 때, F-41)
@@ -292,8 +293,6 @@ def recommend_unknown(chart: SizeChart, sex: str, height_cm: float, weight_kg: f
     point = recommend(chart, to_chart_body(pred.profile), pred.length_reference)
     probs, chances = _simulate(chart, pred, samples)
     point_best = point.best.size if point.best else None
-    if point.best is not None and any(probs.values()):
-        order = list(chart.sizes)                    # 동률이면 치수표 순서상 앞(작은) 사이즈
-        top = max(order, key=lambda s: (probs[s], -order.index(s)))
-        point.best = next((f for f in point.ranked if f.size == top), point.best)
+    # 추천은 예측값 한 점으로 고른 사이즈 그대로 ('치수를 알아요'와 같은 계산, 2026-12-06).
+    # 확률은 이 추천이 흔들리는지(경계인지) 판단에만 쓴다. F-37 평가에서 한 점 84.2%, 확률 최대 84.4%로 거의 같았다.
     return UnknownRecommendation(point, probs, point_best, pred, samples, chances)

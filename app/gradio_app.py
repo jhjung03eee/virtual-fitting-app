@@ -357,8 +357,8 @@ def save_chart_text(text, cloth_label):
     return _chart_result(chart, problems, cloth_label)
 
 
-# ---- 치수를 몰라요: 키·몸무게 → 예측 치수 → 사이즈별 맞을 확률 (app/size_unknown.py, PLAN.md F-37) ----
-# 위의 size_advice·_recommend 는 그대로 두고, 같은 카드 모양으로 확률 막대만 더해 그린다.
+# ---- 치수를 몰라요: 키·몸무게 → 예측 치수 → 알아요와 같은 계산 + 경계 여부 (app/size_unknown.py, PLAN.md F-37) ----
+# 위의 size_advice 와 같은 카드 모양. 확률은 숫자 대신 '확실 / 경계' 한 줄로, 막대는 접힌 '추정 근거' 안에 둔다.
 def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, waist,
                         user_length=None, user_sleeve=None) -> str:
     with_age = age not in (None, '', 0)
@@ -413,10 +413,9 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     notes = [f'입력: {sex} · 키 {float(height):g}cm · 몸무게 {float(weight):g}kg'
              + (f' · 나이 {float(age):g}세' if with_age else ' · 나이 미입력'),
              f'예측한 치수: {" · ".join(u.prediction.sources)} (사이즈코리아 8차 회귀, Bartol 외 2022 방식)',
-             f'같은 키와 몸무게라도 사람마다 치수가 달라서, 그 차이를 반영한 가상의 {u.samples}명에게 같은 규칙으로 '
-             f'추천해 가장 많이 뽑힌 {best.size}를 골랐어요.']
-    if u.point_best and u.point_best != best.size:
-        notes.append(f'예측값 한 점으로만 보면 {u.point_best} 입니다.')
+             '추정한 치수를 그대로 넣어 「치수를 알아요」와 같은 규칙으로 사이즈를 골랐어요.',
+             f'같은 키와 몸무게라도 사람마다 치수가 달라서, 그 차이를 반영한 가상의 {u.samples}명으로 '
+             '이 추천이 흔들리는지(경계인지)만 따로 확인해요.']
     if not with_age and chart.category == 'lower':
         notes.append('나이를 넣으면 허리 예측이 더 정확해져요 (사이즈코리아 검증에서 허리 오차 약 17% 감소).')
     notes += rec.notes

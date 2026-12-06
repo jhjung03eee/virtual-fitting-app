@@ -801,6 +801,8 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
 
     # 옷 종류를 바꾸면 그에 맞는 치수표만 남긴다
     cloth_in.change(fn=charts_for_cloth, inputs=[cloth_in], outputs=[chart_in])
+    # 총장 칸은 상의면 상의 총장, 하의면 바지 총장이다. 옷 종류가 바뀌면 남은 값이 다른 뜻으로 쓰이지 않게 비운다 (12/6)
+    cloth_in.change(fn=lambda _cloth: (None, None), inputs=[cloth_in], outputs=[length_in, sleeve_in])
     # 기다리는 동안 출력 칸마다 Gradio 진행률(몇 초·몇 %)이 겹쳐 떠서 모두 끈다
     quiet = dict(show_progress='hidden')
 

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'app'))
 from length_fit import make_length_reference
-from size_fit import SizeChart, recommend
+from size_fit import SizeChart, overall_ease, overall_label, recommend
 from size_unknown import predict, recommend_unknown, size_input_mode
 
 
@@ -22,7 +22,7 @@ class TestUserSleeve(unittest.TestCase):
         self.assertEqual(rec.best.size, 'L')
         by = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
         self.assertEqual((by['M'].ease_cm, by['M'].label), (-4.0, '짧음'))
-        self.assertEqual((by['L'].ease_cm, by['L'].label), (0.0, '비슷'))
+        self.assertEqual((by['L'].ease_cm, by['L'].label), (0.0, '적당'))
         self.assertFalse(any('사용하지 않았습니다' in n for n in rec.notes))
 
     def test_back_sleeve_chart_is_converted(self):
@@ -38,6 +38,32 @@ class TestUserSleeve(unittest.TestCase):
                               if d.dimension == 'sleeve').body_cm, 23)
         with self.assertRaises(ValueError):
             predict('upper', '남', 175, 70, user_sleeve_cm=200)
+
+
+class TestOverallFit(unittest.TestCase):
+    """사이즈별 종합 핏: 점수 항목의 (여유분 − 목표)를 중요도로 평균한 부호 있는 값 (2026-12-06)."""
+
+    def test_known_example_signed_total(self):
+        chart = SizeChart.from_dict(json.loads(
+            (ROOT / 'data' / 'size_charts' / 'uniqlo_crew_tee_navy.json').read_text(encoding='utf-8')))
+        rec = recommend(chart, {'chest': 49, 'shoulder': 46, 'user_sleeve': 23},
+                        make_length_reference(175, '남', user_length_cm=65))
+        by = {f.size: f for f in rec.ranked}
+        # M: (−2.5 − 2.1 + 0.9 − 0.75) / 2.2 = −2.02 → 가슴 환산 +3.0 경계 아래 → 타이트
+        self.assertEqual({s: overall_label('upper', by[s]) for s in by}, {'M': '타이트', 'L': '레귤러', 'XL': '루즈'})
+        self.assertEqual(rec.best.size, 'L')     # 사이즈를 고르는 점수는 그대로
+
+    def test_small_chest_is_small_even_if_long(self):
+        chart = SizeChart('작은 가슴', 'upper', {'M': {'chest': 47, 'shoulder': 50, 'length': 90}})
+        fit = recommend(chart, {'chest': 48, 'shoulder': 44}, make_length_reference(175, '남')).best
+        self.assertGreater(overall_ease('upper', fit), 3)   # 어깨, 총장이 커서 종합값은 +
+        self.assertEqual(overall_label('upper', fit), '작음')
+
+    def test_short_sleeve_not_in_total(self):
+        chart = SizeChart('반팔', 'upper', {'M': {'chest': 53, 'shoulder': 44.5, 'sleeve': 20}})
+        fit = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}).best
+        self.assertIsNone(next(d for d in fit.dimensions if d.dimension == 'sleeve').ideal_ease)
+        self.assertAlmostEqual(overall_ease('upper', fit), 5.0, places=1)   # 가슴 0, 어깨 0 → 목표 그대로
 
 
 class TestLengthSleeveIntegration(unittest.TestCase):
@@ -59,11 +85,11 @@ class TestLengthSleeveIntegration(unittest.TestCase):
     def test_long_sleeve_and_length_penalties_are_added_once(self):
         ref = make_length_reference(180, '남')
         chart = SizeChart('긴팔 통합', 'upper', {'M': {'chest': 53, 'shoulder': 44.5,
-                          'length': ref.target_cm + 3, 'sleeve': 61.75}})
+                          'length': ref.target_cm + 4, 'sleeve': 61.75}})
         rec = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}, ref)
-        # 가슴/어깨 벌점 0, 총장 .3*3, 소매: 44.5/2+61.75-80=4, 목표 2 -> .3*2
-        self.assertEqual(rec.best.score, 1.5)
-        self.assertEqual(next(d for d in rec.best.dimensions if d.dimension == 'length').label, '롱')
+        # 가슴/어깨 벌점 0, 총장 .3*4, 소매: 44.5/2+61.75-80=4, 목표 2 -> .3*2
+        self.assertEqual(rec.best.score, 1.8)
+        self.assertEqual(next(d for d in rec.best.dimensions if d.dimension == 'length').label, '김')
 
     def test_raglan_skips_sleeve_without_blocking_market_length(self):
         chart = SizeChart('래글런', 'upper', {'M': {'chest': 53, 'length': 72, 'sleeve': 60}})

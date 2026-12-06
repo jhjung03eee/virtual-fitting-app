@@ -37,9 +37,9 @@ FIT_BANDS = {
         # PR22: 옷 목 뒤~소매 끝 − 신체 목 뒤~손목. 반팔은 팔꿈치 기준으로 따로 본다.
         'sleeve': [
             (-99.0, -3.0, '짧음'),
-            (-3.0, 5.0, '레귤러'),
-            (5.0, 10.0, '롱'),
-            (10.0, 99.0, '아주 롱'),
+            (-3.0, 5.0, '적당'),
+            (5.0, 10.0, '김'),
+            (10.0, 99.0, '아주 김'),
         ],
     },
     'lower': {
@@ -69,7 +69,7 @@ SLEEVE_SHORT_BANDS = [
 # 직접 측정 입력 없이 회귀로만 사용하는 소매 항목과 총장 표시용 보조 값.
 # user_sleeve: '치수를 알아요'에서 넣은 잘 맞는 상의의 소매길이 (몸 치수가 아니라 옷 치수).
 ESTIMATED_BODY_KEYS = ('length', 'sleeve', 'sleeve_elbow', 'user_sleeve')
-USER_SLEEVE_SIMILAR_CM = 2.0  # 내 옷 소매와 ±2cm 안이면 '비슷'
+USER_SLEEVE_SIMILAR_CM = 2.0  # 내 옷 소매와 ±2cm 안이면 '적당'
 
 
 def check_user_sleeve(value) -> float:
@@ -151,6 +151,7 @@ class DimensionFit:
     body_cm: float
     ease_cm: float
     label: str
+    ideal_ease: Optional[float] = None  # 점수에 쓴 목표 여유. None 이면 점수에 안 들어간 항목 (반팔 소매)
 
 
 @dataclass
@@ -179,9 +180,8 @@ class Recommendation:
         if not self.best.wearable:
             return (f'{self.best.size}이(가) 그나마 가깝지만 몸 치수보다 작습니다. '
                     f'더 큰 사이즈를 권합니다.')
-        labels = {d.dimension: d.label for d in self.best.dimensions}
-        main = labels.get('chest') or labels.get('waist') or '레귤러'
-        return f'{self.best.size} 추천 — {main} 핏으로 입힙니다.'
+        category = 'lower' if any(d.dimension == 'waist' for d in self.best.dimensions) else 'upper'
+        return f'{self.best.size} 추천 — {overall_label(category, self.best)} 핏으로 입힙니다.'
 
 
 def classify_ease(category: str, dimension: str, ease_cm: float) -> str:
@@ -193,6 +193,36 @@ def classify_ease(category: str, dimension: str, ease_cm: float) -> str:
         if low <= ease_cm < high:
             return label
     return '기준없음'
+
+
+# 종합 핏 (2026-12-06): 점수에 들어간 항목의 (여유분 − 목표 여유)를 중요도로 가중평균해 부호를 살린다 (작으면 −, 크면 +).
+# 주 부위(상의 가슴, 하의 허리)의 목표 여유를 더해 주 부위 여유분 단위로 환산하고, 주 부위 구간(FIT_BANDS)으로 판정한다.
+# 주 부위가 몸보다 작으면 다른 항목과 관계없이 '작음' (총장이 길어 + 가 쌓여도 끼는 옷을 레귤러로 말하지 않게).
+# 사이즈를 고르는 점수(거리)는 바꾸지 않는다. 화면의 사이즈별 핏과 큰 글씨 핏에만 쓴다.
+MAIN_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
+
+
+def overall_ease(category: str, fit: 'SizeFit') -> Optional[float]:
+    """주 부위 여유분으로 환산한 종합 여유(cm). 주 부위가 점수에 없으면 None."""
+    main = MAIN_DIMENSION.get(category)
+    scored = [d for d in fit.dimensions if d.ideal_ease is not None]
+    if main is None or not any(d.dimension == main for d in scored):
+        return None
+    weights = [DIMENSION_WEIGHT.get(d.dimension, 0.5) for d in scored]
+    dev = sum(w * (d.ease_cm - d.ideal_ease) for w, d in zip(weights, scored)) / sum(weights)
+    return IDEAL_EASE[category][main] + dev   # 반올림하면 구간 경계에서 라벨이 바뀌므로 화면에서만 반올림
+
+
+def overall_label(category: str, fit: 'SizeFit') -> str:
+    """사이즈 하나의 종합 핏 라벨 (작음, 타이트, 레귤러, 루즈, 오버핏)."""
+    main = next((d for d in fit.dimensions if d.dimension == MAIN_DIMENSION.get(category)), None)
+    if main is None:
+        return '기준없음'
+    if not fit.wearable or main.ease_cm < 0:
+        return '작음'
+    value = overall_ease(category, fit)
+    label = classify_ease(category, main.dimension, main.ease_cm if value is None else value)
+    return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합값이 0 아래여도 입을 수는 있다
 
 
 def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
@@ -217,7 +247,7 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             target = length_reference.target_cm
             margin = garment_cm - target
             dims.append(DimensionFit('length', garment_cm, target, round(margin, 1),
-                                     length_reference.classify(garment_cm)))
+                                     length_reference.classify(garment_cm), 0.0))
             score += DIMENSION_WEIGHT['length'] * abs(margin)
             continue
         if dimension == 'sleeve' and body_cm.get('user_sleeve') is not None and 'sleeve' in used:
@@ -229,8 +259,8 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             target = body_cm['user_sleeve']
             ease = garment_cm - target
             label = ('짧음' if ease < -USER_SLEEVE_SIMILAR_CM else
-                     '김' if ease > USER_SLEEVE_SIMILAR_CM else '비슷')
-            dims.append(DimensionFit('sleeve', round(garment_cm, 2), target, round(ease, 1), label))
+                     '김' if ease > USER_SLEEVE_SIMILAR_CM else '적당')
+            dims.append(DimensionFit('sleeve', round(garment_cm, 2), target, round(ease, 1), label, 0.0))
             score += DIMENSION_WEIGHT['sleeve'] * abs(ease)
             continue
         if dimension not in used or dimension not in body_cm:
@@ -254,6 +284,7 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
             body_cm=body,
             ease_cm=round(ease, 1),
             label=classify_ease(chart.category, dimension, ease),
+            ideal_ease=ideal.get(dimension, 0.0),
         ))
 
         weight = DIMENSION_WEIGHT.get(dimension, 0.5)
@@ -296,14 +327,13 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
         )
     if 'length' in usable and length_reference is not None and length_reference.user_target_cm is not None:
         notes.append(f'총장 목표: 직접 입력한 평소 상의 총장 {length_reference.target_cm:g}cm. '
-                     '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다.'
-                     + (' 표의 크롭·스탠다드·롱은 키 대비 실제 옷 총장의 분류입니다.'
-                        if length_reference.height_cm is not None else ''))
+                     '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다. '
+                     '±3cm 안이면 적당으로 봅니다.')
     elif 'length' in usable and length_reference is not None:
-        notes.append(f'총장 목표: {length_reference.preference} {length_reference.target_cm:.1f}cm '
-                     f'(키 {length_reference.height_cm:g}cm · 시장조사 기준). '
+        notes.append(f'총장 목표: 키 {length_reference.height_cm:g}cm에 맞는 총장 {length_reference.target_cm:.1f}cm '
+                     '(쇼핑몰 피팅 모델 조사의 스탠다드 기장 비율). '
                      '총장에 표시한 값은 옷 총장 − 목표 총장으로, +는 목표보다 길고 −는 짧습니다. '
-                     '표의 크롭·스탠다드·롱은 키 대비 실제 옷 총장의 분류입니다.')
+                     '±3cm 안이면 적당으로 봅니다.')
         notes.append(f'총장은 시장조사 {LENGTH_RULES["sample_count"]}건에서 도출한 초기 기준이며 '
                      '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다. '
                      '평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')

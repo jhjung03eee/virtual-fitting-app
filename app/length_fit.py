@@ -10,7 +10,7 @@ with RULE_PATH.open(encoding='utf-8') as _file:
     LENGTH_RULES = json.load(_file)
 
 LENGTH_PREFERENCES = ('크롭', '스탠다드', '롱')
-USER_SIMILAR_CM = 3.0  # 키를 모를 때: 내 옷 총장과 ±3cm 안이면 '비슷'
+LENGTH_OK_CM = 3.0  # 목표 총장과 ±3cm 안이면 '적당' (2026-12-06부터 키 비율 라벨 대신 cm 구간)
 DEFAULT_LENGTH_PREFERENCE = LENGTH_RULES['default_preference']
 SEX_ALIASES = {'남': 'm', '남자': 'm', 'm': 'm', 'male': 'm',
                '여': 'f', '여자': 'f', 'f': 'f', 'female': 'f'}
@@ -44,15 +44,9 @@ class LengthReference:
         return self.height_cm * LENGTH_RULES['sex'][self.sex]['target_ratios'][self.preference]
 
     def classify(self, garment_cm: float) -> str:
-        if self.height_cm is None:
-            # 키를 모르면 크롭·스탠다드·롱을 나눌 수 없어 내 옷보다 짧은지 긴지만 말한다.
-            margin = garment_cm - self.user_target_cm
-            return '짧음' if margin < -USER_SIMILAR_CM else ('김' if margin > USER_SIMILAR_CM else '비슷')
-        low, high = LENGTH_RULES['sex'][self.sex]['cutoffs']
-        # cm 경계를 직접 비교해 경계에서 나눗셈 반올림 오차가 생기지 않게 한다.
-        if garment_cm < self.height_cm * low:
-            return '크롭'
-        return '스탠다드' if garment_cm < self.height_cm * high else '롱'
+        """목표 총장(내 옷 총장, 없으면 키 기준)과의 차이로 짧음, 적당, 김. 가슴처럼 cm 구간으로 판정한다."""
+        margin = garment_cm - self.target_cm
+        return '짧음' if margin < -LENGTH_OK_CM else ('김' if margin > LENGTH_OK_CM else '적당')
 
 
 def make_length_reference(height_cm, sex, preference=DEFAULT_LENGTH_PREFERENCE,

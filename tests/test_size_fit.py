@@ -146,8 +146,8 @@ class TestRecommend(unittest.TestCase):
             'L': {'chest': 52.0, 'shoulder': 46.0, 'sleeve': 66.0}})
         rec = recommend(shirt, body)
         sl = {f.size: next(d for d in f.dimensions if d.dimension == 'sleeve') for f in rec.ranked}
-        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (1.0, '레귤러'))         # 23 + 58 − 80
-        self.assertEqual((sl['L'].ease_cm, sl['L'].label), (9.0, '롱'))
+        self.assertEqual((sl['M'].ease_cm, sl['M'].label), (1.0, '적당'))           # 23 + 58 − 80
+        self.assertEqual((sl['L'].ease_cm, sl['L'].label), (9.0, '김'))
         self.assertEqual(rec.best.size, 'M')
         self.assertFalse(any('사용하지 않았습니다' in n for n in recommend(UPPER, body).notes))   # 추정 항목은 안내 안 함
         uniqlo = SizeChart(name='등중심~소매', category='upper', sizes={

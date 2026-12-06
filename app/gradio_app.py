@@ -52,7 +52,7 @@ from garment_check import check_garment
 from mobile_capture import MobileCaptureUI
 from photo_check import check_photo, inspect_photo
 from restore_original import restore_original
-from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, overall_ease, overall_label, recommend
+from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, overall_bands, overall_ease, overall_label, recommend
 from length_fit import make_length_reference
 from size_preview import PreviewError, make_previews
 from size_unknown import recommend_unknown, size_input_mode
@@ -141,7 +141,9 @@ def _recommend(chart_file, height, shoulder, chest, waist, sex=None,
 
     chart = load_chart(chart_file)
     try:
-        reference = make_length_reference(height, sex, user_length_cm=user_length) if chart.category == 'upper' else None
+        # 하의는 몸으로 정한 목표가 없어(상의만 사이즈코리아 몸통 길이) 내 바지 총장을 넣었을 때만 비교한다 (12/6)
+        reference = (make_length_reference(height, sex, user_length_cm=user_length) if chart.category == 'upper'
+                     else make_length_reference(None, None, user_length_cm=user_length))
         if chart.category == 'upper' and user_sleeve not in (None, '', 0):
             body['user_sleeve'] = check_user_sleeve(user_sleeve)
     except ValueError as e:
@@ -164,6 +166,30 @@ FIT_TONE = {'작음': 'err', '타이트': 'warn', '레귤러': 'ok', '루즈': '
 SCALE_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
 
+SHORT_KO = {'chest': '가슴', 'shoulder': '어깨', 'length': '총장', 'sleeve': '소매', 'waist': '허리'}
+
+
+def scored_names(ranked) -> list:
+    """종합 핏에 들어간 항목 이름 (점수에 쓴 항목, 표시 순서 고정)."""
+    used = {d.dimension for fit in ranked for d in fit.dimensions if d.ideal_ease is not None}
+    return [SHORT_KO[k] for k in ('chest', 'shoulder', 'waist', 'length', 'sleeve') if k in used]
+
+
+def fit_help_html(ranked) -> str:
+    names = scored_names(ranked)
+    which = f' ({", ".join(names)} 종합)' if len(names) > 1 else ''
+    return ('<p class="fc-help" style="margin:0 0 6px">'
+            f'사이즈마다 이런 핏이 돼요{which}. 검은 칸이 추천 사이즈이고, '
+            '더 붙게 또는 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>')
+
+
+def scale_caption(category, ranked) -> str:
+    names = scored_names(ranked)
+    main = SHORT_KO.get(SCALE_DIMENSION.get(category), '')
+    which = ', '.join(names) if len(names) > 1 else main
+    return f'{which} 종합 점수 (0 = 모든 항목이 목표, −는 작은 쪽, +는 큰 쪽)'
+
+
 def fit_chips_html(chart, by_size, best) -> str:
     """사이즈마다 어떤 핏이 되는지 (2026-12-05). 레귤러만 고르게 하지 않고 루즈·오버핏도 사용자가 고르게 한다.
 
@@ -183,10 +209,10 @@ def fit_chips_html(chart, by_size, best) -> str:
 def fit_scale_html(category, ranked, best_size) -> str:
     """핏 스케일 (디자인 시안 5번): 여유분 축 위에 사이즈를 점으로 찍는다. 레귤러 구간만 검게.
 
-    숫자를 읽지 않아도 위치로 판단하게 하는 그림. 점 위치는 종합 여유 (size_fit.overall_ease, 주 부위 여유분 단위).
+    숫자를 읽지 않아도 위치로 판단하게 하는 그림. 점 위치는 종합 점수 (size_fit.overall_ease, 0이 가운데),
+    구간은 종합 점수 구간 (size_fit.overall_bands, 12/6).
     """
-    dim = SCALE_DIMENSION.get(category)
-    bands = FIT_BANDS.get(category, {}).get(dim)
+    bands = overall_bands(category)
     points = [(fit.size, e) for fit in ranked if (e := overall_ease(category, fit)) is not None]
     if not bands or not points:
         return ''
@@ -201,15 +227,16 @@ def fit_scale_html(category, ranked, best_size) -> str:
             continue
         segs.append(f'<span class="fc-scale__seg{" is-regular" if label == "레귤러" else ""}" '
                     f'style="left:{a:.1f}%;width:{b - a:.1f}%"></span>')
+        rng = (f'~{high:+g}' if abs(low) >= 90 else f'{low:+g}~' if abs(high) >= 90 else f'{low:+g}~{high:+g}')
         labels.append(f'<span class="fc-scale__band{" is-regular" if label == "레귤러" else ""}" '
-                      f'style="left:{(a + b) / 2:.1f}%">{html.escape(label)}</span>')
+                      f'style="left:{(a + b) / 2:.1f}%">{html.escape(label)} {rng.replace("-", "−")}</span>')
     order = {s: i for i, (s, _) in enumerate(points)}
     dots = ''.join(
         f'<span class="fc-scale__dot{" is-pick" if s == best_size else ""}" style="left:{pos(e):.1f}%" '
-        f'title="{html.escape(s)} {e:+.1f}cm"><i>{html.escape(s)}</i></span>'
+        f'title="{html.escape(s)} 종합 점수 {e:+.2f}"><i>{html.escape(s)} {e:+.1f}</i></span>'
         for s, e in sorted(points, key=lambda p: order[p[0]]))
     return (f'<div class="fc-scale"><div class="fc-scale__head"><b>FIT SCALE</b>'
-            f'<span>{"가슴, 어깨, 총장, 소매 종합 (가슴 여유로 환산)" if category == "upper" else f"{ko(dim)} 여유분 기준"}</span></div>'
+            f'<span>{html.escape(scale_caption(category, ranked))}</span></div>'
             f'<div class="fc-scale__track">{"".join(segs)}{dots}</div>'
             f'<div class="fc-scale__bands">{"".join(labels)}</div></div>')
 
@@ -253,13 +280,13 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         f'<div class="fc-size__head"><span class="fc-size__big">{html.escape(best.size)}</span>'
         f'<span class="fc-size__verdict{"" if best.wearable else " is-no"}">{verdict}</span></div>'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준</p>'
-        '<p class="fc-help" style="margin:0 0 6px">사이즈마다 이런 핏이 돼요 (가슴, 어깨, 총장, 소매 종합). 검은 칸이 추천 사이즈이고, 더 붙게 또는 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>'
+        f'{fit_help_html(rec.ranked)}'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음.'
-        + (' 총장: 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 키로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
+        + (' 총장: 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 사이즈코리아 몸통 길이로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
         + '</p>'
         f'<ul class="fc-size__notes">{notes}</ul></div>'
     )
@@ -432,7 +459,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<span class="fc-size__verdict{"" if best.wearable else " is-no"}">{verdict}</span></div>'
         f'<p class="fc-unknown-prob{"" if u.confident else " is-edge"}">{html.escape(status)}</p>'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준 · 예측 치수 기준</p>'
-        '<p class="fc-help" style="margin:0 0 6px">사이즈마다 이런 핏이 돼요 (가슴, 어깨, 총장, 소매 종합). 검은 칸이 추천 사이즈이고, 더 붙게 또는 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>'
+        f'{fit_help_html(rec.ranked)}'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'
         '<details class="fc-unknown-more" style="margin:8px 0 14px"><summary>추정 근거: 사이즈별로 뽑힌 비율</summary>'
@@ -440,7 +467,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'
-        + ('. 총장은 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 키로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
+        + ('. 총장은 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 사이즈코리아 몸통 길이로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
         + ('. 소매는 목 뒤 기준으로 비교한 차이이며, 긴팔은 손목·반팔은 팔꿈치 기준 (cm)' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
@@ -722,12 +749,14 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                     waist_in = gr.Number(value=None, label='허리둘레 (cm)', placeholder='배꼽 높이 한 바퀴')
                 with gr.Row():
                     # 2026-12-05: 총장·소매는 몸에서 재기 어려워 잘 맞는 상의의 치수를 받는다 (알아요 모드만)
-                    length_in = gr.Number(value=None, label='총장 (cm)', placeholder='잘 맞는 상의 총장')
+                    # 12/6: 하의 치수표면 같은 칸을 잘 맞는 바지 총장으로 쓴다
+                    length_in = gr.Number(value=None, label='총장 (cm)', placeholder='잘 맞는 상의 또는 바지 총장')
                     sleeve_in = gr.Number(value=None, label='소매길이 (cm)', placeholder='잘 맞는 상의 소매길이')
                 gr.HTML('<p class="fc-help">아는 것만 넣어도 돼요. 둘레로 넣으면 치수표의 단면과 자동으로 맞춰요 '
                         '(가슴둘레 96 → 단면 48). 빈 칸은 성별과 몸무게가 있으면 추정으로 채워요. '
-                        '총장, 소매길이는 잘 맞는 상의(같은 반팔이나 긴팔)를 눕혀 잰 길이예요. '
-                        '총장을 비우면 키로 정한 목표 총장(남자 키의 40%, 여자 36%)과 비교해요.</p>',
+                        '총장, 소매길이는 잘 맞는 같은 종류의 옷(상의면 같은 반팔이나 긴팔, 바지면 바지)을 눕혀 잰 길이예요. '
+                        '상의 총장을 비우면 사이즈코리아로 추정한 몸통 길이에 맞춘 목표 총장과 비교하고, '
+                        '바지 총장을 비우면 총장은 점수에 넣지 않아요.</p>',
                         padding=False)
 
             _initial = list_charts('upper')
@@ -774,6 +803,8 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
 
     # 옷 종류를 바꾸면 그에 맞는 치수표만 남긴다
     cloth_in.change(fn=charts_for_cloth, inputs=[cloth_in], outputs=[chart_in])
+    # 총장 칸은 상의면 상의 총장, 하의면 바지 총장이다. 옷 종류가 바뀌면 남은 값이 다른 뜻으로 쓰이지 않게 비운다 (12/6)
+    cloth_in.change(fn=lambda _cloth: (None, None), inputs=[cloth_in], outputs=[length_in, sleeve_in])
     # 기다리는 동안 출력 칸마다 Gradio 진행률(몇 초·몇 %)이 겹쳐 떠서 모두 끈다
     quiet = dict(show_progress='hidden')
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional
 
-from length_fit import LENGTH_RULES, LengthReference
+from length_fit import LENGTH_OK_CM, LengthReference
 
 # 핏 판정 구간 (단위 cm, 단면 기준 여유분 = 옷 단면 - 몸 단면)
 # 근거: 상의 가슴단면은 몸 단면보다 3~7cm 크면 일반적인 레귤러 핏으로 입힌다.
@@ -28,18 +28,21 @@ FIT_BANDS = {
             (7.0, 12.0, '루즈'),
             (12.0, 99.0, '오버핏'),
         ],
+        # 어깨 (12/6 시장조사): 몸 어깨는 사이즈코리아 어깨사이너비(직선)라 옷 어깨(솔기 사이)보다 작게 잰다.
+        # 은재님 시장조사의 '레귤러' 옷: 실제 구매자 +5.1, 피팅 모델 +9.2 → 목표 +5, 구간을 예전 폭 그대로 +4.5 옮김
         'shoulder': [
-            (-99.0, -1.5, '작음'),
-            (-1.5, 1.5, '레귤러'),
-            (1.5, 4.0, '루즈'),
-            (4.0, 99.0, '오버핏'),
+            (-99.0, 3.0, '작음'),
+            (3.0, 6.0, '레귤러'),
+            (6.0, 8.5, '루즈'),
+            (8.5, 99.0, '오버핏'),
         ],
         # PR22: 옷 목 뒤~소매 끝 − 신체 목 뒤~손목. 반팔은 팔꿈치 기준으로 따로 본다.
+        # 긴팔 (12/6 시장조사): 레귤러 긴팔은 손목보다 +4.2 (25~75% +1.3 ~ +8.0) → 목표 +4, 구간 +2 옮김
         'sleeve': [
-            (-99.0, -3.0, '짧음'),
-            (-3.0, 5.0, '적당'),
-            (5.0, 10.0, '김'),
-            (10.0, 99.0, '아주 김'),
+            (-99.0, -1.0, '짧음'),
+            (-1.0, 7.0, '적당'),
+            (7.0, 12.0, '김'),
+            (12.0, 99.0, '아주 김'),
         ],
     },
     'lower': {
@@ -54,8 +57,8 @@ FIT_BANDS = {
 
 # 사이즈 판정 항목. 엉덩이·허벅지·밑위는 제외한다.
 # 상의 총장은 키·성별·기장 선호의 시장조사 기준으로 판정하고 중요도 0.3을 합산한다.
-# 하의 총장은 점수에서 제외하고 치수표 값만 보여 준다.
-# 소매는 PR22 방식: 반팔은 팔꿈치 대비 표시만, 긴팔은 손목 대비 +2cm 목표로 점수에 반영한다.
+# 하의 총장은 내 바지 총장을 넣었을 때만 ±3cm로 비교해 0.3을 합산한다 (12/6). 키로 정한 목표는 아직 없어 비우면 표시만.
+# 소매는 PR22 방식: 반팔은 팔꿈치 대비 표시만, 긴팔은 손목 대비 +4cm 목표(12/6 시장조사)로 점수에 반영한다.
 SIZE_DIMENSIONS = {
     'upper': ('length', 'shoulder', 'chest', 'sleeve'),
     'lower': ('length', 'waist'),
@@ -91,7 +94,8 @@ DIMENSION_WEIGHT = {
 
 # '가장 좋은 핏'으로 볼 여유분 목표치 (단면 cm). 점수는 이 값과의 거리로 계산한다.
 IDEAL_EASE = {
-    'upper': {'chest': 5.0, 'shoulder': 0.5, 'length': 0.0, 'sleeve': 2.0},
+    # 가슴 +5는 시장조사 실제 구매자 '레귤러' +4.4와 맞아 유지. 어깨 +5, 긴팔 소매 +4는 시장조사로 바꿈 (12/6)
+    'upper': {'chest': 5.0, 'shoulder': 5.0, 'length': 0.0, 'sleeve': 4.0},
     'lower': {'waist': 3.0, 'length': 0.0},
 }
 
@@ -202,27 +206,79 @@ def classify_ease(category: str, dimension: str, ease_cm: float) -> str:
 MAIN_DIMENSION = {'upper': 'chest', 'lower': 'waist'}
 
 
+def overall_bands(category: str) -> list:
+    """종합 점수 구간. 주 부위 구간을 그 목표만큼 옮겨 0이 가운데가 되게 한다 (상의: −5, −2, +2, +7 / 하의: −3, −1, +2)."""
+    main = MAIN_DIMENSION.get(category)
+    target = IDEAL_EASE.get(category, {}).get(main, 0.0)
+    return [(lo - target if abs(lo) < 90 else lo, hi - target if abs(hi) < 90 else hi, label)
+            for lo, hi, label in FIT_BANDS.get(category, {}).get(main, [])]
+
+
 def overall_ease(category: str, fit: 'SizeFit') -> Optional[float]:
-    """주 부위 여유분으로 환산한 종합 여유(cm). 주 부위가 점수에 없으면 None."""
+    """종합 점수 = Σ 중요도 × (여유분 − 목표) ÷ Σ 중요도. 0이면 모든 항목이 목표, −는 작은 쪽, +는 큰 쪽.
+
+    주 부위(가슴, 허리)가 점수에 없으면 None. 반올림하면 구간 경계에서 라벨이 바뀌므로 화면에서만 반올림한다.
+    """
     main = MAIN_DIMENSION.get(category)
     scored = [d for d in fit.dimensions if d.ideal_ease is not None]
     if main is None or not any(d.dimension == main for d in scored):
         return None
     weights = [DIMENSION_WEIGHT.get(d.dimension, 0.5) for d in scored]
-    dev = sum(w * (d.ease_cm - d.ideal_ease) for w, d in zip(weights, scored)) / sum(weights)
-    return IDEAL_EASE[category][main] + dev   # 반올림하면 구간 경계에서 라벨이 바뀌므로 화면에서만 반올림
+    return sum(w * (d.ease_cm - d.ideal_ease) for w, d in zip(weights, scored)) / sum(weights)
 
 
 def overall_label(category: str, fit: 'SizeFit') -> str:
-    """사이즈 하나의 종합 핏 라벨 (작음, 타이트, 레귤러, 루즈, 오버핏)."""
+    """사이즈 하나의 종합 핏 라벨 (작음, 타이트, 레귤러, 루즈, 오버핏). 종합 점수를 종합 점수 구간에 넣는다."""
     main = next((d for d in fit.dimensions if d.dimension == MAIN_DIMENSION.get(category)), None)
     if main is None:
         return '기준없음'
     if not fit.wearable or main.ease_cm < 0:
         return '작음'
     value = overall_ease(category, fit)
-    label = classify_ease(category, main.dimension, main.ease_cm if value is None else value)
-    return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합값이 0 아래여도 입을 수는 있다
+    if value is None:
+        label = classify_ease(category, main.dimension, main.ease_cm)
+    else:
+        label = next((lbl for lo, hi, lbl in overall_bands(category) if lo <= value < hi), '기준없음')
+    return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합 점수가 낮아도 입을 수는 있다
+
+
+def _rank_signed(category: str, fits: List['SizeFit']) -> List['SizeFit']:
+    """사이즈 순위 (2026-12-06, 부호 있는 총점 기준).
+
+    종합 점수(overall_ease: (여유분 − 목표) × 중요도를 부호 그대로 가중 평균)가
+    0(모든 항목이 목표, 레귤러 구간 가운데)에 가장 가까운 사이즈가 1등이다.
+    - 후보: 주 부위(가슴, 허리)가 몸보다 작지 않고, 총장이 목표보다 3cm 넘게 짧지 않은 사이즈.
+      짧은 총장과 넓은 어깨가 서로 지워져 '레귤러'로 보이는 상쇄를 막는다. 후보가 없으면 입을 수 있는 것 전부.
+    - 같은 거리면 거리 점수(score, 항목별 |여유분 − 목표|의 합)가 낮은 쪽.
+    - 모든 사이즈가 작으면 예전처럼 거리 점수(작은 만큼 벌점)로 가장 덜 작은 사이즈.
+    """
+    main = MAIN_DIMENSION.get(category)
+    target = IDEAL_EASE.get(category, {}).get(main)
+
+    def short(f):
+        return any(d.dimension == 'length' and d.ideal_ease is not None and d.ease_cm < -LENGTH_OK_CM
+                   for d in f.dimensions)
+
+    wearable = [f for f in fits if f.wearable]
+    if not wearable or target is None:
+        return sorted(fits, key=lambda f: (not f.wearable, f.score))
+    ok = [f for f in wearable if not short(f)] or wearable
+    ok_ids = {id(f) for f in ok}
+
+    def gap(f):
+        e = overall_ease(category, f)
+        return abs(e) if e is not None else float('inf')   # 종합 점수가 0(모든 항목이 목표)에 가까울수록 앞
+
+    first = sorted(ok, key=lambda f: (gap(f), f.score))
+    rest = sorted((f for f in fits if id(f) not in ok_ids), key=lambda f: (not f.wearable, gap(f), f.score))
+    return first + rest
+
+
+def _length_scored(chart: 'SizeChart', length_reference: Optional[LengthReference]) -> bool:
+    """총장을 점수에 넣는지. 상의는 목표(내 옷 또는 키 기준)가 있으면, 하의는 내 바지 총장을 넣었을 때만 (12/6)."""
+    if length_reference is None:
+        return False
+    return chart.category == 'upper' or length_reference.user_target_cm is not None
 
 
 def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
@@ -242,7 +298,7 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
         items['sleeve'] = back_sleeve  # 화장은 이미 목 뒤부터 잰 값이므로 어깨 절반을 더하지 않는다.
     for dimension, garment_cm in sorted(items.items()):
         if dimension == 'length':
-            if chart.category != 'upper' or length_reference is None:
+            if not _length_scored(chart, length_reference):
                 continue
             target = length_reference.target_cm
             margin = garment_cm - target
@@ -305,7 +361,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
 
     dims = size_dimensions(chart)
     incomplete_length = False
-    if chart.category == 'upper' and length_reference is not None and 'length' in dims:
+    if _length_scored(chart, length_reference) and 'length' in dims:
         # 누락된 사이즈가 총장 벌점을 받지 않아 유리해지는 것을 막는다.
         if not all(isinstance(row.get('length'), (int, float)) and
                    math.isfinite(row['length']) and row['length'] > 0 for row in chart.sizes.values()):
@@ -313,7 +369,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             incomplete_length = True
             notes.append('일부 사이즈의 총장이 없어 공정한 비교를 위해 모든 사이즈의 총장 점수를 제외했습니다.')
     usable = [d for d in dims if (d != 'length' and d in body_cm) or
-              (d == 'length' and chart.category == 'upper' and length_reference is not None)]
+              (d == 'length' and _length_scored(chart, length_reference))]
     if not usable:
         return Recommendation(best=None, ranked=[], notes=[
             '치수표와 몸 치수에 공통 항목이 없습니다. '
@@ -326,21 +382,22 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
         )
     if 'length' in usable and length_reference is not None and length_reference.user_target_cm is not None:
-        notes.append(f'총장 목표: 직접 입력한 평소 상의 총장 {length_reference.target_cm:g}cm. '
+        notes.append(f'총장 목표: 직접 입력한 평소 {"바지" if chart.category == "lower" else "상의"} 총장 '
+                     f'{length_reference.target_cm:g}cm. '
                      '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다. '
                      '±3cm 안이면 적당으로 봅니다.')
     elif 'length' in usable and length_reference is not None:
-        notes.append(f'총장 목표: 키 {length_reference.height_cm:g}cm에 맞는 총장 {length_reference.target_cm:.1f}cm '
-                     '(쇼핑몰 피팅 모델 조사의 스탠다드 기장 비율). '
+        notes.append(f'총장 목표: {length_reference.target_cm:.1f}cm (사이즈코리아로 추정한 몸통 길이 + 시장조사 스탠다드 보정). '
                      '총장에 표시한 값은 옷 총장 − 목표 총장으로, +는 목표보다 길고 −는 짧습니다. '
                      '±3cm 안이면 적당으로 봅니다.')
-        notes.append(f'총장은 시장조사 {LENGTH_RULES["sample_count"]}건에서 도출한 초기 기준이며 '
-                     '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다. '
-                     '평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')
+        notes.append('몸통 길이는 목뒤높이 − 샅높이를 키, 몸무게로 추정한 값이고, 소재나 자세에 따른 실제 밑단 위치는 '
+                     '예측하지 않습니다. 평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')
     elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준). '
                      + ('총장 비교를 원하면 키와 성별을 입력해 주세요.'
-                        if chart.category == 'upper' and not incomplete_length else ''))
+                        if chart.category == 'upper' and not incomplete_length else
+                        '「치수를 알아요」에 평소 잘 맞는 바지 총장을 넣으면 총장도 비교해요.'
+                        if chart.category == 'lower' and not incomplete_length else ''))
 
     # 반대 방향도 알려야 한다. 래글런 소매 상의처럼 치수표에 어깨너비가 아예
     # 없는 경우가 있는데, 사용자가 입력한 값이 조용히 버려지면
@@ -359,8 +416,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
         )
 
     fits = [evaluate_size(chart, size, body_cm, length_reference) for size in chart.sizes]
-    # 입을 수 있는 것을 우선하고, 그 안에서 점수가 낮은 순
-    ranked = sorted(fits, key=lambda f: (not f.wearable, f.score))
+    ranked = _rank_signed(chart.category, fits)
 
     if not any(f.wearable for f in ranked):
         notes.append('모든 사이즈가 몸 치수보다 작습니다.')

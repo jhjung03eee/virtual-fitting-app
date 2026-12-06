@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional
 
-from length_fit import LENGTH_RULES, LengthReference
+from length_fit import LENGTH_OK_CM, LENGTH_RULES, LengthReference
 
 # 핏 판정 구간 (단위 cm, 단면 기준 여유분 = 옷 단면 - 몸 단면)
 # 근거: 상의 가슴단면은 몸 단면보다 3~7cm 크면 일반적인 레귤러 핏으로 입힌다.
@@ -225,6 +225,38 @@ def overall_label(category: str, fit: 'SizeFit') -> str:
     return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합값이 0 아래여도 입을 수는 있다
 
 
+def _rank_signed(category: str, fits: List['SizeFit']) -> List['SizeFit']:
+    """사이즈 순위 (2026-12-06, 부호 있는 총점 기준).
+
+    종합 여유(overall_ease: (여유분 − 목표) × 중요도를 부호 그대로 평균, 주 부위 단위로 환산)가
+    목표(레귤러 구간 가운데)에 가장 가까운 사이즈가 1등이다.
+    - 후보: 주 부위(가슴, 허리)가 몸보다 작지 않고, 총장이 목표보다 3cm 넘게 짧지 않은 사이즈.
+      짧은 총장과 넓은 어깨가 서로 지워져 '레귤러'로 보이는 상쇄를 막는다. 후보가 없으면 입을 수 있는 것 전부.
+    - 같은 거리면 거리 점수(score, 항목별 |여유분 − 목표|의 합)가 낮은 쪽.
+    - 모든 사이즈가 작으면 예전처럼 거리 점수(작은 만큼 벌점)로 가장 덜 작은 사이즈.
+    """
+    main = MAIN_DIMENSION.get(category)
+    target = IDEAL_EASE.get(category, {}).get(main)
+
+    def short(f):
+        return any(d.dimension == 'length' and d.ideal_ease is not None and d.ease_cm < -LENGTH_OK_CM
+                   for d in f.dimensions)
+
+    wearable = [f for f in fits if f.wearable]
+    if not wearable or target is None:
+        return sorted(fits, key=lambda f: (not f.wearable, f.score))
+    ok = [f for f in wearable if not short(f)] or wearable
+    ok_ids = {id(f) for f in ok}
+
+    def gap(f):
+        e = overall_ease(category, f)
+        return abs(e - target) if e is not None else float('inf')
+
+    first = sorted(ok, key=lambda f: (gap(f), f.score))
+    rest = sorted((f for f in fits if id(f) not in ok_ids), key=lambda f: (not f.wearable, gap(f), f.score))
+    return first + rest
+
+
 def _length_scored(chart: 'SizeChart', length_reference: Optional[LengthReference]) -> bool:
     """총장을 점수에 넣는지. 상의는 목표(내 옷 또는 키 기준)가 있으면, 하의는 내 바지 총장을 넣었을 때만 (12/6)."""
     if length_reference is None:
@@ -369,8 +401,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
         )
 
     fits = [evaluate_size(chart, size, body_cm, length_reference) for size in chart.sizes]
-    # 입을 수 있는 것을 우선하고, 그 안에서 점수가 낮은 순
-    ranked = sorted(fits, key=lambda f: (not f.wearable, f.score))
+    ranked = _rank_signed(chart.category, fits)
 
     if not any(f.wearable for f in ranked):
         notes.append('모든 사이즈가 몸 치수보다 작습니다.')

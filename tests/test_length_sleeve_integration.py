@@ -59,6 +59,18 @@ class TestOverallFit(unittest.TestCase):
         self.assertGreater(overall_ease('upper', fit), 3)   # 어깨, 총장이 커서 종합값은 +
         self.assertEqual(overall_label('upper', fit), '작음')
 
+    def test_recommend_by_signed_total_and_guard_short_length(self):
+        """추천 = 종합 여유가 목표(+5)에 가장 가까운 사이즈. 총장이 3cm 넘게 짧으면 후보에서 뺀다 (12/6)."""
+        ref = make_length_reference(None, None, user_length_cm=70)
+        # S: 가슴 +4 레귤러지만 총장 −7 짧음, 어깨 +9 → 부호 평균은 레귤러처럼 보이는 상쇄 사례
+        chart = SizeChart('드롭숄더', 'upper', {'S': {'chest': 52, 'shoulder': 49, 'length': 63},
+                                            'M': {'chest': 54, 'shoulder': 51, 'length': 67}})
+        rec = recommend(chart, {'chest': 48, 'shoulder': 40}, ref)
+        self.assertEqual(rec.best.size, 'M')
+        # 총장 조건이 없으면 S가 목표에 더 가깝다
+        no_len = recommend(chart, {'chest': 48, 'shoulder': 40})
+        self.assertEqual(no_len.best.size, 'S')
+
     def test_short_sleeve_not_in_total(self):
         chart = SizeChart('반팔', 'upper', {'M': {'chest': 53, 'shoulder': 44.5, 'sleeve': 20}})
         fit = recommend(chart, {'chest': 48, 'shoulder': 44, 'sleeve': 80, 'sleeve_elbow': 55}).best

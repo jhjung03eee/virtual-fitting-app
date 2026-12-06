@@ -55,7 +55,7 @@ from restore_original import restore_original
 from size_fit import FIT_BANDS, SizeChart, check_user_sleeve, ko, recommend
 from length_fit import make_length_reference
 from size_preview import PreviewError, make_previews
-from size_unknown import CONFIDENT, recommend_unknown, size_input_mode
+from size_unknown import recommend_unknown, size_input_mode
 from ui_style import HEADER_HTML, STYLE, section
 
 # 이너·아우터는 FASHN에서 상의와 같은 처리라(fashn_core.CATEGORY_BY_CLOTH_TYPE) 화면에서는 뺐다
@@ -413,30 +413,35 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
     notes = [f'입력: {sex} · 키 {float(height):g}cm · 몸무게 {float(weight):g}kg'
              + (f' · 나이 {float(age):g}세' if with_age else ' · 나이 미입력'),
              f'예측한 치수: {" · ".join(u.prediction.sources)} (사이즈코리아 8차 회귀, Bartol 외 2022 방식)',
-             f'예측 오차만큼 흔든 몸 {u.samples}개로 사이즈마다 맞을 확률을 계산해, 가장 큰 {best.size}를 추천합니다.']
+             f'같은 키와 몸무게라도 사람마다 치수가 달라서, 그 차이를 반영한 가상의 {u.samples}명에게 같은 규칙으로 '
+             f'추천해 가장 많이 뽑힌 {best.size}를 골랐어요.']
     if u.point_best and u.point_best != best.size:
         notes.append(f'예측값 한 점으로만 보면 {u.point_best} 입니다.')
     if not with_age and chart.category == 'lower':
         notes.append('나이를 넣으면 허리 예측이 더 정확해져요 (사이즈코리아 검증에서 허리 오차 약 17% 감소).')
-    if probs[best.size] < CONFIDENT:
-        notes.append(f'확률이 {CONFIDENT * 100:.0f}% 미만이라 사이즈 경계에 있어요. '
-                     '줄자로 가슴둘레(하의는 허리둘레)만 재서 위 칸에 넣으면 더 정확해집니다.')
     notes += rec.notes
-    # 경계일 때: 1·2등 사이즈가 각각 낄지 헐렁할지를 숫자로 (F-41). 추천 사이즈는 바꾸지 않는다
-    hint = u.boundary_hint()
-    hint_html = (f'<p class="fc-size__msg" style="font-size:15px;margin:6px 0 0">{html.escape(hint)}</p>' if hint else '')
+    # 확률 숫자 대신 '확실 / 경계' 한 줄로 보여 준다 (치수를 알아요 카드와 같은 모양). 경계 판단은 그대로 CONFIDENT(60%).
+    # 경계면 1·2등 중 작은 쪽은 딱 맞게, 큰 쪽은 넉넉하게 (F-41). 추천 사이즈는 바꾸지 않는다
+    part = '허리둘레' if chart.category == 'lower' else '가슴둘레'
+    second = u.runner_up
+    if u.confident or second is None:
+        status = '키와 몸무게로 추정한 치수예요. 비슷한 체형이면 대부분 이 사이즈가 맞아요.'
+    else:
+        order = list(chart.sizes)
+        small, large = sorted((best.size, second), key=order.index)
+        status = (f'{small}와 {large} 사이 경계예요. 딱 맞게 입으려면 {small}, 넉넉하게 입으려면 {large}. '
+                  f'줄자로 {part}만 재서 넣으면 더 정확해져요.')
     return (
         f'<div class="fc-size fc-unknown-card">{head}'
         f'<div class="fc-size__head"><span class="fc-size__big">{html.escape(best.size)}</span>'
         f'<span class="fc-size__verdict{"" if best.wearable else " is-no"}">{verdict}</span></div>'
-        f'<p class="fc-unknown-prob">맞을 확률 {probs[best.size] * 100:.0f}%'
-        f'{"" if probs[best.size] >= CONFIDENT else " · 경계에 있어요"}</p>'
-        f'{hint_html}'
+        f'<p class="fc-unknown-prob{"" if u.confident else " is-edge"}">{html.escape(status)}</p>'
         f'<p class="fc-size__src">{html.escape(chart.name)} · 레귤러핏 옷 기준 · 예측 치수 기준</p>'
         '<p class="fc-help" style="margin:0 0 6px">사이즈마다 이런 핏이 돼요. 검은 칸이 레귤러 핏 추천이고, 넉넉하게 입고 싶으면 옆 사이즈를 고르세요.</p>'
         f'<div class="fc-chips">{chips}</div>'
         f'{fit_scale_html(chart.category, rec.ranked, best.size)}'
-        f'<div class="fc-unknown-bars" style="display:grid;gap:8px;margin:8px 0 14px">{bars}</div>'
+        '<details class="fc-unknown-more" style="margin:8px 0 14px"><summary>추정 근거: 사이즈별로 뽑힌 비율</summary>'
+        f'<div class="fc-unknown-bars" style="display:grid;gap:8px;margin-top:8px">{bars}</div></details>'
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'

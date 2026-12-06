@@ -54,7 +54,7 @@ FIT_BANDS = {
 
 # 사이즈 판정 항목. 엉덩이·허벅지·밑위는 제외한다.
 # 상의 총장은 키·성별·기장 선호의 시장조사 기준으로 판정하고 중요도 0.3을 합산한다.
-# 하의 총장은 점수에서 제외하고 치수표 값만 보여 준다.
+# 하의 총장은 내 바지 총장을 넣었을 때만 ±3cm로 비교해 0.3을 합산한다 (12/6). 키로 정한 목표는 아직 없어 비우면 표시만.
 # 소매는 PR22 방식: 반팔은 팔꿈치 대비 표시만, 긴팔은 손목 대비 +2cm 목표로 점수에 반영한다.
 SIZE_DIMENSIONS = {
     'upper': ('length', 'shoulder', 'chest', 'sleeve'),
@@ -225,6 +225,13 @@ def overall_label(category: str, fit: 'SizeFit') -> str:
     return '타이트' if label == '작음' else label   # 주 부위가 맞으면 종합값이 0 아래여도 입을 수는 있다
 
 
+def _length_scored(chart: 'SizeChart', length_reference: Optional[LengthReference]) -> bool:
+    """총장을 점수에 넣는지. 상의는 목표(내 옷 또는 키 기준)가 있으면, 하의는 내 바지 총장을 넣었을 때만 (12/6)."""
+    if length_reference is None:
+        return False
+    return chart.category == 'upper' or length_reference.user_target_cm is not None
+
+
 def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
                   length_reference: Optional[LengthReference] = None) -> SizeFit:
     """한 사이즈에 대해 항목별 여유분과 점수를 계산한다."""
@@ -242,7 +249,7 @@ def evaluate_size(chart: SizeChart, size: str, body_cm: Dict[str, float],
         items['sleeve'] = back_sleeve  # 화장은 이미 목 뒤부터 잰 값이므로 어깨 절반을 더하지 않는다.
     for dimension, garment_cm in sorted(items.items()):
         if dimension == 'length':
-            if chart.category != 'upper' or length_reference is None:
+            if not _length_scored(chart, length_reference):
                 continue
             target = length_reference.target_cm
             margin = garment_cm - target
@@ -305,7 +312,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
 
     dims = size_dimensions(chart)
     incomplete_length = False
-    if chart.category == 'upper' and length_reference is not None and 'length' in dims:
+    if _length_scored(chart, length_reference) and 'length' in dims:
         # 누락된 사이즈가 총장 벌점을 받지 않아 유리해지는 것을 막는다.
         if not all(isinstance(row.get('length'), (int, float)) and
                    math.isfinite(row['length']) and row['length'] > 0 for row in chart.sizes.values()):
@@ -313,7 +320,7 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             incomplete_length = True
             notes.append('일부 사이즈의 총장이 없어 공정한 비교를 위해 모든 사이즈의 총장 점수를 제외했습니다.')
     usable = [d for d in dims if (d != 'length' and d in body_cm) or
-              (d == 'length' and chart.category == 'upper' and length_reference is not None)]
+              (d == 'length' and _length_scored(chart, length_reference))]
     if not usable:
         return Recommendation(best=None, ranked=[], notes=[
             '치수표와 몸 치수에 공통 항목이 없습니다. '
@@ -326,7 +333,8 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
             f"몸 치수를 몰라 판정에서 제외한 항목: {', '.join(ko(d) for d in missing)}"
         )
     if 'length' in usable and length_reference is not None and length_reference.user_target_cm is not None:
-        notes.append(f'총장 목표: 직접 입력한 평소 상의 총장 {length_reference.target_cm:g}cm. '
+        notes.append(f'총장 목표: 직접 입력한 평소 {"바지" if chart.category == "lower" else "상의"} 총장 '
+                     f'{length_reference.target_cm:g}cm. '
                      '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다. '
                      '±3cm 안이면 적당으로 봅니다.')
     elif 'length' in usable and length_reference is not None:
@@ -340,7 +348,9 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
     elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준). '
                      + ('총장 비교를 원하면 키와 성별을 입력해 주세요.'
-                        if chart.category == 'upper' and not incomplete_length else ''))
+                        if chart.category == 'upper' and not incomplete_length else
+                        '「치수를 알아요」에 평소 잘 맞는 바지 총장을 넣으면 총장도 비교해요.'
+                        if chart.category == 'lower' and not incomplete_length else ''))
 
     # 반대 방향도 알려야 한다. 래글런 소매 상의처럼 치수표에 어깨너비가 아예
     # 없는 경우가 있는데, 사용자가 입력한 값이 조용히 버려지면

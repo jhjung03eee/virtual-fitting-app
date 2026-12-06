@@ -195,7 +195,8 @@ def predict(category: str, sex: str, height_cm: float, weight_kg: float,
     seed = round(h * 10) * 100003 + round(w * 10) * 31 + (7 if sx == 'm' else 13) + (round(age) * 1009 if use_age else 0)
     if use_age:
         sources.append(f'나이 {age:g}세 반영')
-    reference = make_length_reference(h, sx, length_preference, user_length_cm) if category == 'upper' else None
+    reference = (make_length_reference(h, sx, length_preference, user_length_cm) if category == 'upper'
+                 else make_length_reference(None, None, user_length_cm=user_length_cm))   # 하의: 내 바지 총장만
     if category == 'upper' and user_sleeve_cm not in (None, '', 0):
         profile['user_sleeve_cm'] = check_user_sleeve(user_sleeve_cm)
     return Prediction(profile, sd, corr, sources, seed, reference)

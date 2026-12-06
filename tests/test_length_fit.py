@@ -35,7 +35,7 @@ class TestUserLength(unittest.TestCase):
         self.assertEqual(result.prediction.length_reference.target_cm, 74)
 
     def test_user_length_range(self):
-        for bad in (30, 120, float('nan')):
+        for bad in (30, 140, float("nan")):
             with self.assertRaises(ValueError):
                 make_length_reference(180, '남', user_length_cm=bad)
 
@@ -99,7 +99,20 @@ class TestMarketLength(unittest.TestCase):
         self.assertTrue(any('일부 사이즈' in n for n in rec.notes))
         self.assertFalse(any(d.dimension == 'length' for f in rec.ranked for d in f.dimensions))
         lower = SizeChart('바지', 'lower', {'M': {'waist': 43, 'length': 100}})
-        self.assertEqual(recommend(lower, {'waist': 40}, ref), recommend(lower, {'waist': 40}))
+        self.assertEqual(recommend(lower, {'waist': 40}, ref), recommend(lower, {'waist': 40}))  # 키 기준 목표는 하의에 안 씀
+
+    def test_lower_uses_my_pants_length(self):
+        """하의: 내 바지 총장을 넣으면 ±3cm로 비교하고 0.3을 점수에 더한다 (12/6)."""
+        pants = SizeChart('바지', 'lower', {'M': {'waist': 43, 'length': 98},
+                                           'L': {'waist': 43, 'length': 104}})
+        ref = make_length_reference(None, None, user_length_cm=103)
+        rec = recommend(pants, {'waist': 40}, ref)
+        self.assertEqual(rec.best.size, 'L')            # 허리는 같고 총장이 내 바지에 가까움
+        by = {f.size: next(d for d in f.dimensions if d.dimension == 'length') for f in rec.ranked}
+        self.assertEqual((by['M'].ease_cm, by['M'].label), (-5.0, '짧음'))
+        self.assertEqual((by['L'].ease_cm, by['L'].label), (1.0, '적당'))
+        self.assertAlmostEqual(next(f for f in rec.ranked if f.size == 'M').score, 1.5)   # 0.3 × 5
+        self.assertTrue(any('바지 총장' in n for n in rec.notes))
 
 
 if __name__ == '__main__':

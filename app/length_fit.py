@@ -26,8 +26,8 @@ class LengthReference:
 
     def __post_init__(self):
         if self.user_target_cm is not None:
-            if not math.isfinite(self.user_target_cm) or not 40 <= self.user_target_cm <= 100:
-                raise ValueError('평소 입는 상의 총장은 40~100cm로 입력해 주세요.')
+            if not math.isfinite(self.user_target_cm) or not 40 <= self.user_target_cm <= 130:
+                raise ValueError('평소 입는 옷 총장은 40~130cm로 입력해 주세요 (바지 포함).')
             if self.height_cm is None:
                 return  # 키·성별 없이 내 옷 총장만으로 비교한다.
         if self.sex not in LENGTH_RULES['sex']:

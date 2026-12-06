@@ -54,7 +54,7 @@ class TestOverallFit(unittest.TestCase):
         self.assertEqual(rec.best.size, 'L')     # 사이즈를 고르는 점수는 그대로
 
     def test_small_chest_is_small_even_if_long(self):
-        chart = SizeChart('작은 가슴', 'upper', {'M': {'chest': 47, 'shoulder': 50, 'length': 90}})
+        chart = SizeChart('작은 가슴', 'upper', {'M': {'chest': 47, 'shoulder': 50, 'length': 100}})
         fit = recommend(chart, {'chest': 48, 'shoulder': 44}, make_length_reference(175, '남')).best
         self.assertGreater(overall_ease('upper', fit), 0)   # 어깨, 총장이 커서 종합 점수는 +
         self.assertEqual(overall_label('upper', fit), '작음')
@@ -84,7 +84,7 @@ class TestLengthSleeveIntegration(unittest.TestCase):
         chart = SizeChart.from_dict(raw)
         for sex, height, weight in [('남', 175, 70), ('여', 165, 55)]:
             result = recommend_unknown(chart, sex, height, weight, samples=100, length_preference='롱')
-            ref = make_length_reference(height, sex, '롱')
+            ref = make_length_reference(height, sex, '롱', weight_kg=weight)
             self.assertEqual(result.prediction.length_reference, ref)
             self.assertNotIn('torso_length_cm', result.prediction.profile)
             self.assertAlmostEqual(sum(result.probabilities.values()), 1)

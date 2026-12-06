@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional
 
-from length_fit import LENGTH_OK_CM, LENGTH_RULES, LengthReference
+from length_fit import LENGTH_OK_CM, LengthReference
 
 # 핏 판정 구간 (단위 cm, 단면 기준 여유분 = 옷 단면 - 몸 단면)
 # 근거: 상의 가슴단면은 몸 단면보다 3~7cm 크면 일반적인 레귤러 핏으로 입힌다.
@@ -387,13 +387,11 @@ def recommend(chart: SizeChart, body_cm: Dict[str, float],
                      '총장에 표시한 값은 옷 총장 − 내 옷 총장으로, +는 내 옷보다 길고 −는 짧습니다. '
                      '±3cm 안이면 적당으로 봅니다.')
     elif 'length' in usable and length_reference is not None:
-        notes.append(f'총장 목표: 키 {length_reference.height_cm:g}cm에 맞는 총장 {length_reference.target_cm:.1f}cm '
-                     '(쇼핑몰 피팅 모델 조사의 스탠다드 기장 비율). '
+        notes.append(f'총장 목표: {length_reference.target_cm:.1f}cm (사이즈코리아로 추정한 몸통 길이 + 시장조사 스탠다드 보정). '
                      '총장에 표시한 값은 옷 총장 − 목표 총장으로, +는 목표보다 길고 −는 짧습니다. '
                      '±3cm 안이면 적당으로 봅니다.')
-        notes.append(f'총장은 시장조사 {LENGTH_RULES["sample_count"]}건에서 도출한 초기 기준이며 '
-                     '소재·자세에 따른 실제 밑단 위치는 예측하지 않습니다. '
-                     '평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')
+        notes.append('몸통 길이는 목뒤높이 − 샅높이를 키, 몸무게로 추정한 값이고, 소재나 자세에 따른 실제 밑단 위치는 '
+                     '예측하지 않습니다. 평소 잘 맞는 상의의 총장을 넣으면 그 길이를 기준으로 비교합니다.')
     elif 'length' in dims:
         notes.append('총장은 점수에 넣지 않고 치수표 값을 그대로 보여 줍니다 (레귤러핏 옷 기준). '
                      + ('총장 비교를 원하면 키와 성별을 입력해 주세요.'

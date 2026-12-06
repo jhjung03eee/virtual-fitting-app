@@ -67,18 +67,18 @@ class TestSizeUnknown(unittest.TestCase):
                         'reach_wrist_cm': 80, 'reach_elbow_cm': 55}
             r = su.recommend_unknown(chart, '남', 175, 70, measured=measured, samples=50)
             plain = recommend(chart, {'shoulder': 44.0, 'chest': 48.0, 'sleeve': 80.0, 'sleeve_elbow': 55.0},
-                              make_length_reference(175, '남'))
+                              make_length_reference(175, '남', weight_kg=70))
             self.assertEqual(r.recommendation.best.size, plain.best.size)
             self.assertEqual(r.probabilities[plain.best.size], 1.0)
 
-    def test_length_target_is_fixed_by_height_sex_and_preference(self):
+    def test_length_target_uses_height_and_weight_not_jittered(self):
+        """총장 목표 = 사이즈코리아 몸통 길이(키, 몸무게) + 보정 (12/7). 확률 계산에서 흔들지 않는다."""
         a = su.predict('upper', '남', 180, 70)
-        b = su.predict('upper', '남', 180, 90, age=60)
-        self.assertEqual(a.length_reference, b.length_reference)
+        self.assertEqual(a.length_reference, su.predict('upper', '남', 180, 70, age=60).length_reference)  # 나이는 안 씀
+        self.assertGreater(su.predict('upper', '남', 180, 90).length_reference.target_cm, a.length_reference.target_cm)
         self.assertNotIn('length', a.sd)
         self.assertNotIn('torso_length_cm', a.profile)
         self.assertIn('reach_wrist_cm', a.sd)
-        self.assertNotEqual(a.length_reference, su.predict('upper', '남', 180, 70, length_preference='롱').length_reference)
         self.assertIsNone(su.predict('lower', '남', 180, 70).length_reference)
 
     def test_age_model_in_file(self):

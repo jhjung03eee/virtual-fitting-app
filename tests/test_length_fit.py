@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), 'app'))
-from length_fit import LENGTH_RULES, make_length_reference
+from length_fit import LENGTH_RULES, TORSO_RULES, make_length_reference, torso_length_cm
 from size_fit import SizeChart, recommend
 from size_unknown import Prediction, _simulate, recommend_unknown
 
@@ -59,17 +59,21 @@ class TestMarketLength(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make_length_reference(h, sx, pref)
 
-    def test_preference_changes_target_not_actual_length_label(self):
-        refs = [make_length_reference(180, '남', p) for p in ('크롭', '스탠다드', '롱')]
-        chart = SizeChart('총장 비교', 'upper', {'S': {'chest': 53, 'length': 65},
-                                             'M': {'chest': 53, 'length': 72.5},
-                                             'L': {'chest': 53, 'length': 78.4}})
-        for ref, size in zip(refs, ['S', 'M', 'L']):
-            rec = recommend(chart, {'chest': 48}, ref)
-            self.assertEqual(rec.best.size, size)
-            self.assertEqual(next(d.label for d in rec.best.dimensions if d.dimension == 'length'), '적당')
-            margin = chart.sizes[size]['length'] - ref.target_cm
-            self.assertAlmostEqual(rec.best.score, round(abs(margin) * .3, 2))
+    def test_target_is_sizekorea_torso_plus_offset(self):
+        """목표 총장 = 사이즈코리아 몸통 길이(키, 몸무게) + 시장조사 스탠다드 보정 (12/7). 몸무게를 모르면 키로 채운다."""
+        ref = make_length_reference(180, '남', weight_kg=75)
+        self.assertAlmostEqual(ref.target_cm, torso_length_cm('m', 180, 75) + TORSO_RULES['offset_cm']['m'])
+        w = TORSO_RULES['weight_from_height']['m']
+        self.assertAlmostEqual(make_length_reference(180, '남').target_cm,
+                               torso_length_cm('m', 180, w['a'] + w['b_height'] * 180) + TORSO_RULES['offset_cm']['m'])
+        self.assertGreater(make_length_reference(180, '남', weight_kg=95).target_cm, ref.target_cm)   # 몸무게도 반영
+        t = ref.target_cm
+        chart = SizeChart('총장 비교', 'upper', {'S': {'chest': 53, 'length': t - 6},
+                                             'M': {'chest': 53, 'length': t},
+                                             'L': {'chest': 53, 'length': t + 6}})
+        rec = recommend(chart, {'chest': 48}, ref)
+        self.assertEqual(rec.best.size, 'M')
+        self.assertEqual(next(d.label for d in rec.best.dimensions if d.dimension == 'length'), '적당')
 
     def test_monte_carlo_uses_same_fixed_length_reference(self):
         ref = make_length_reference(180, '남', '롱')

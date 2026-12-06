@@ -141,7 +141,7 @@ def _recommend(chart_file, height, shoulder, chest, waist, sex=None,
 
     chart = load_chart(chart_file)
     try:
-        # 하의는 키로 정한 목표가 없어(상의 시장조사뿐) 내 바지 총장을 넣었을 때만 비교한다 (12/6)
+        # 하의는 몸으로 정한 목표가 없어(상의만 사이즈코리아 몸통 길이) 내 바지 총장을 넣었을 때만 비교한다 (12/6)
         reference = (make_length_reference(height, sex, user_length_cm=user_length) if chart.category == 'upper'
                      else make_length_reference(None, None, user_length_cm=user_length))
         if chart.category == 'upper' and user_sleeve not in (None, '', 0):
@@ -286,7 +286,7 @@ def size_advice(chart_file, height, shoulder, chest, waist, sex=None,
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음.'
-        + (' 총장: 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 키로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
+        + (' 총장: 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 사이즈코리아 몸통 길이로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음.' if 'length' in dims else '')
         + '</p>'
         f'<ul class="fc-size__notes">{notes}</ul></div>'
     )
@@ -467,7 +467,7 @@ def size_unknown_advice(chart_file, height, sex, weight, age, shoulder, chest, w
         f'<table class="fc-table"><thead><tr><th>사이즈</th>{header}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table>'
         '<p class="fc-size__legend">가슴·어깨·허리: 옷 치수 − 몸 치수 (cm). +는 여유, −는 옷이 작음'
-        + ('. 총장은 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 키로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
+        + ('. 총장은 옷 총장 − 목표 총장 (cm, 입력한 내 옷 총장, 없으면 사이즈코리아 몸통 길이로 정한 목표). ±3cm 안이면 적당. +는 목표보다 길고 −는 짧음' if 'length' in dims else '')
         + ('. 소매는 목 뒤 기준으로 비교한 차이이며, 긴팔은 손목·반팔은 팔꿈치 기준 (cm)' if 'sleeve' in dims else '')
         + '</p>'
         '<ul class="fc-size__notes">' + ''.join(f'<li>{html.escape(n)}</li>' for n in notes) + '</ul></div>'
@@ -755,7 +755,7 @@ with gr.Blocks(title='FITCHECK — 가상 피팅', **({} if GRADIO6 else STYLE))
                 gr.HTML('<p class="fc-help">아는 것만 넣어도 돼요. 둘레로 넣으면 치수표의 단면과 자동으로 맞춰요 '
                         '(가슴둘레 96 → 단면 48). 빈 칸은 성별과 몸무게가 있으면 추정으로 채워요. '
                         '총장, 소매길이는 잘 맞는 같은 종류의 옷(상의면 같은 반팔이나 긴팔, 바지면 바지)을 눕혀 잰 길이예요. '
-                        '상의 총장을 비우면 키로 정한 목표 총장(남자 키의 40%, 여자 36%)과 비교하고, '
+                        '상의 총장을 비우면 사이즈코리아로 추정한 몸통 길이에 맞춘 목표 총장과 비교하고, '
                         '바지 총장을 비우면 총장은 점수에 넣지 않아요.</p>',
                         padding=False)
 

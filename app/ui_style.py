@@ -205,6 +205,8 @@ footer { display: none !important; }
 .fc-chip.is-pick { background: var(--fc-point); border-color: var(--fc-point); color: var(--fc-point_ink); }
 .fc-chip.is-no { color: var(--fc-sub); text-decoration: line-through; }
 .fc-chip__fit { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; opacity: .85; }
+/* Gradio의 `.prose *`가 본문 색을 직접 지정해 상속이 끊기므로, 칠해진 칸 안 글씨는 반전색을 명시한다 */
+.fc-chip.is-pick .fc-chip__fit { color: var(--fc-point_ink); opacity: 1; }
 .fc-size table.fc-table, .fc-size .fc-table tr { border: none !important; }
 .fc-size table.fc-table { width: 100%; margin: 0; border-collapse: collapse; font-size: 13px; border: none; }
 .fc-size .fc-table th { padding: 8px 6px; text-align: left; font-size: 12px; font-weight: 500; color: var(--fc-sub);
